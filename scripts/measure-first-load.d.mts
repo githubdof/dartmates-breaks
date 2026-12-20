@@ -7,6 +7,6 @@ export type Measurement = {
 };
 export function measureFirstLoad(o?: { dist?: string; route?: string; forbid?: string[] }): Measurement;
 export function checkAgainstBase(
-  m: { js: number },
-  base: { js: number; allowanceJs: number },
-): { ok: boolean; over: number };
+  m: { js: number; css: number },
+  base: { js: number; css?: number; allowanceJs: number; allowanceCss?: number },
+): { ok: boolean; over: number; overCss: number };

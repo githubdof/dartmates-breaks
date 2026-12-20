@@ -27,9 +27,9 @@ describe("parseFlight", () => {
   });
   it("refuses anything else with one message", () => {
     for (const flight of ["red-kite", "blue-dart", "blue", "blue-kite-slim", ""]) {
-      expect(parseFlight(form({ flight })), flight).toEqual({ ok: false, error: "Choose one of the 32 flights" });
+      expect(parseFlight(form({ flight })), flight).toEqual({ ok: false, error: "Choose one of the 8 colours" });
     }
-    expect(parseFlight(form({}))).toEqual({ ok: false, error: "Choose one of the 32 flights" });
+    expect(parseFlight(form({}))).toEqual({ ok: false, error: "Choose one of the 8 colours" });
   });
 });
 

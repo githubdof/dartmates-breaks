@@ -11,6 +11,8 @@ type Props = {
   status: string;
   /** "12 to go" while open (barCheckout), else null. Plain text: never keyed, so a change is a text swap. */
   toGo: string | null;
+  /** False drops the status pill (barPill: open with 0 to go). */
+  pill?: boolean;
   pending: boolean;
   count: number;
   onCount: (n: number) => void;
@@ -26,18 +28,18 @@ type Props = {
 };
 
 /** The checkout count over the status pill: Big Shoulders 800, 22/24, tabular. 24 + 2 + 24 px fits the 64 px bar. */
-function Checkout({ status, toGo }: { status: string; toGo: string | null }) {
+function Checkout({ status, toGo, pill }: { status: string; toGo: string | null; pill: boolean }) {
   return (
     <div data-testid="bar-meta" className="flex shrink-0 flex-col items-end gap-0.5">
       {toGo && <span data-testid="to-go" className="font-shoulders text-checkout font-extrabold tabular">{toGo}</span>}
-      <StatusPill status={status} />
+      {pill && <StatusPill status={status} />}
     </div>
   );
 }
 
-export function ClaimBar({ bar, status, toGo, pending, count, onCount, onClaim, signInHref, onStep, onLast, onSent, onOweTap, resultHref }: Props) {
+export function ClaimBar({ bar, status, toGo, pill = true, pending, count, onCount, onClaim, signInHref, onStep, onLast, onSent, onOweTap, resultHref }: Props) {
   if (!barShown(bar)) return null;
-  const meta = <Checkout status={status} toGo={toGo} />;
+  const meta = <Checkout status={status} toGo={toGo} pill={pill} />;
   return (
     <StickyBar id="claim-bar">
       {bar.kind === "message" && (

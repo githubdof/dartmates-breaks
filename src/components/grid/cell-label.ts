@@ -4,6 +4,8 @@ import type { Flight } from "@/domain/flights";
 export type CellData = Pick<GridCell, "number" | "state" | "mine" | "overdue" | "bonus"> & {
   /** Member view only: shapeGrid sets it exactly where it sets holder (Mosaic §6). Palette keys, never hex. */
   flight?: Flight | null;
+  /** Member view only: the handle the tag's initials come from; never in a name. */
+  holder?: string | null;
   /** Result page only: the place is public there (Mosaic §5 accessibility). */
   place?: 1 | 2 | 3 | null;
   /** The break page's optimistic mark while the viewer's claim is in flight: hatched, but no yours ring until it lands (§7). */

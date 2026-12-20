@@ -88,6 +88,8 @@ What gets quieter so this can carry the page: the wall is neutral near-black; th
 no texture, no sheen, no title underline; the ledger, sheets, forms, `/host` and the claim bar stay on
 today's bright paper with no new motion beyond the count's text swap.
 
+> Superseded by Enamel (2026-12-09), phase 1: `/b/{id}` and its result page carry a felt texture, and a closed board carries one static glaze band (`2026-12-09-game-feel-design.md` §5.1, §5.5).
+
 ## 3. Rules the design carries
 
 - **Play borrows from darts as a sport**: the board, the flight, the throw, the caller, the checkout
@@ -153,6 +155,8 @@ sections name the token.
 
 ### The flight set: eight colours in two tiers, four dart shapes (32 flights)
 
+> Superseded by Enamel (2026-12-09), phase 1: the four shapes are no longer drawn anywhere. A member's mark is their colour and an initials tag; the stored shape is kept untouched (`2026-12-09-game-feel-design.md` §4a).
+
 | Tier | Name | Face | Number ink | Contrast at 18 px / 600 |
 |---|---|---|---|---|
 | Dark | Petrol | `#0B5E7A` | `--board-cream` | 6.8:1 |
@@ -207,6 +211,8 @@ never `border` or `padding`. `--kit-dark` and `--kit-light` are set per break fr
 Next to "Hosted by @jim" sits a 20 × 10 px swatch split dark | light. There is no title underline. Default
 kit for a host without a choice: Blue with Yellow. Hosts set it on `/account` (host section); `/host/new`
 nudges a host who has not.
+
+> Superseded by Enamel (2026-12-09), phase 1: the 20 × 10 px swatch is replaced by the halves crest, 20 px before "Hosted by" and 32 px on the result page (`2026-12-09-game-feel-design.md` §5.4).
 
 ### Type
 
@@ -318,6 +324,8 @@ column count. The 50-line budget and the bonus-line rule are unchanged. Empty sl
 
 ### States, shape first
 
+> Superseded by Enamel (2026-12-09), phase 1: the Glyph column below is replaced by the initials tag in the member view and by nothing in the kit view; open cells are recessed and paid faces raised (`2026-12-09-game-feel-design.md` §4a, §5.5).
+
 | State | Face | Number | Glyph (top-right) | Extra mark |
 |---|---|---|---|---|
 | Open | cream | ink | none | none |
@@ -385,6 +393,8 @@ and `/account` show your stored flight. The shapes are recomputed from the curre
 a later holder's shape back; that change sets still.
 
 ### Legend and "show mine"
+
+> Superseded by Enamel (2026-12-09), phase 1: the legend's mini cells are 20 px from 390 px wide (16 px at 360) and draw no glyph and no tag (`2026-12-09-game-feel-design.md` §4a, §5.5).
 
 Member legend: open, taken, sent, paid, yours, each drawn as a mini cell beside its word (paid has no single
 colour, so its mini cell is in the viewer's own colour). The "sent" mini cell is drawn as yours, sent (ring,
@@ -548,6 +558,8 @@ Reveal timing stays as pure functions in `reveal-plan.ts`. `theme-color` is set 
 the in-app browser never flashes white.
 
 ## 8. Screens
+
+> Superseded by Enamel (2026-12-09), phase 1: `/b/{id}` and `/b/{id}/result` no longer share `--board-wall`; each takes the host's felt (petrol, blue or plum) as its background and `theme-color` (`2026-12-09-game-feel-design.md` §5.5). The other wall routes are unchanged.
 
 Wall routes, each with the `--board-wall` page background on `html` and `body` (so overscroll never shows
 paper) and `theme-color` set to the `--board-wall` value through a route `viewport` export: `/b/{id}`,

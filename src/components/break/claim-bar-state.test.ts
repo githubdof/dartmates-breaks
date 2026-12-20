@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { barCheckout, barShown, claimBar, failureNote, lastLabel, limitText, stepLabel, type BarInput } from "./claim-bar-state";
+import { barCheckout, barPill, barShown, claimBar, failureNote, lastLabel, limitText, stepLabel, type BarInput } from "./claim-bar-state";
 
 const base: BarInput = {
   status: "open", signedIn: true, claimMode: "pick_or_random", selected: [], priceCents: 500, openCount: 19,
@@ -125,5 +125,13 @@ describe("barCheckout (Mosaic §8)", () => {
     for (const status of ["draft", "filled", "drawing", "drawn", "cancelled"] as const) {
       expect(barCheckout({ ...base, status })).toBeNull();
     }
+  });
+});
+
+describe("barPill (Enamel §13, phase 1)", () => {
+  it("drops the status pill only while the break is open with nothing left to claim", () => {
+    expect(barPill({ status: "open", openCount: 0 })).toBe(false);
+    expect(barPill({ status: "open", openCount: 1 })).toBe(true);
+    for (const status of ["filled", "drawing", "drawn", "cancelled"] as const) expect(barPill({ status, openCount: 0 })).toBe(true);
   });
 });

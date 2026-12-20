@@ -287,7 +287,7 @@ test("every visible break has a link-preview image; a draft's 404s even for its 
   await host.context().close();
 });
 
-test("a member picks a flight in /account; until then the first claim in a break says 'This is your flight', once per break", async ({ browser }) => {
+test("a member picks a colour in /account; until then the first claim in a break says 'This is your colour', once per break", async ({ browser }) => {
   const host = await as(browser, `fph${run}@e2e.test`, "host");
   const first = await composeBreak(host, { title: `Flight A ${run}`, lineCount: 6 });
   const second = await composeBreak(host, { title: `Flight B ${run}`, lineCount: 6 });
@@ -295,7 +295,7 @@ test("a member picks a flight in /account; until then the first claim in a break
   await gotoReady(buyer, first);
   await buyer.getByTestId("cell-1").click();
   await buyer.getByTestId("claim-submit").click();
-  await expect(buyer.getByTestId("flight-line")).toHaveText("This is your flight. Change it in your account.");
+  await expect(buyer.getByTestId("flight-line")).toHaveText("This is your colour. Change it in your account.");
   await buyer.getByRole("button", { name: "I'll pay later" }).click();
   await buyer.getByTestId("cell-2").click();
   await buyer.getByTestId("claim-submit").click();
@@ -305,14 +305,14 @@ test("a member picks a flight in /account; until then the first claim in a break
 
   await buyer.goto("/account");
   const picker = buyer.getByTestId("flight-picker");
-  await expect(picker.locator("input[type=radio]")).toHaveCount(32);
+  await expect(picker.locator("input[type=radio]")).toHaveCount(8);
   await expect(picker.locator("input[type=radio]:checked")).toHaveCount(1); // the stored random flight, ringed
   await expect(buyer.getByTestId("kit-picker")).toHaveCount(0); // members have no kit
-  await buyer.getByTestId("flight-plum-kite").check();
+  await buyer.getByTestId("flight-plum").check();
   await buyer.getByTestId("flight-save").click();
   await expect(buyer.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await buyer.reload();
-  await expect(buyer.getByTestId("flight-plum-kite")).toBeChecked();
+  await expect(buyer.getByTestId("flight-plum")).toBeChecked();
 
   await gotoReady(buyer, second);
   await buyer.getByTestId("cell-3").click();
@@ -320,7 +320,7 @@ test("a member picks a flight in /account; until then the first claim in a break
   await expect(buyer.getByTestId("pay-outcome")).toHaveText("You have line 3.");
   await expect(buyer.getByTestId("flight-line")).toHaveCount(0); // picked now
   await buyer.getByRole("button", { name: "I'll pay later" }).click();
-  await expect(buyer.getByTestId("cell-3")).toHaveAttribute("data-flight", "plum-kite"); // applies everywhere at once
+  await expect(buyer.getByTestId("cell-3")).toHaveAttribute("data-flight", /^plum-/); // applies everywhere at once
   await buyer.context().close();
   await host.context().close();
 });

@@ -120,3 +120,8 @@ export function claimBar(i: BarInput): Bar {
 export function barCheckout(i: Pick<BarInput, "status" | "openCount">): string | null {
   return i.status === "open" ? toGoText(i.openCount) : null;
 }
+
+/** The status pill beside the count (Enamel §13): off only while the break is open with nothing left to claim, where "0 to go" and the bar's sentence already say it. */
+export function barPill(i: Pick<BarInput, "status" | "openCount">): boolean {
+  return i.status !== "open" || i.openCount > 0;
+}

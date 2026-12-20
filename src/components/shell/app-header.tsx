@@ -8,9 +8,9 @@ import { SignInLink } from "./sign-in-link";
 export function AppHeader({ viewer }: { viewer: Pick<Viewer, "handle" | "displayName" | "role"> | null }) {
   const role = viewer?.role ?? null;
   return (
-    <header className="sticky top-0 z-10 border-b border-wire bg-paper">
+    <header className="app-header sticky top-0 z-10">
       <div className="mx-auto flex h-14 max-w-[960px] items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="inline-flex min-h-11 items-center font-condensed text-[22px] leading-none font-semibold text-ink">Breaks</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center font-condensed text-[22px] leading-none font-semibold">Breaks</Link>
         {showHeaderNav(role) && <nav aria-label="Main" className="hidden sm:block"><NavLinks role={role} variant="header" /></nav>}
         <div className="ml-auto">
           {viewer ? (

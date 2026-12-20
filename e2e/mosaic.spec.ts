@@ -72,7 +72,7 @@ test("strangers see the 50-line board in the host's kit, holders see the flights
   await alice.getByTestId("cell-1").click();
   await alice.getByTestId("cell-2").click();
   await alice.getByTestId("claim-submit").click();
-  await expect(alice.getByTestId("flight-line")).toContainText("This is your flight.");
+  await expect(alice.getByTestId("flight-line")).toContainText("This is your colour.");
   await alice.getByTestId("pay-sent").click();
   await expect(alice.getByTestId("pay-sheet")).toBeHidden();
   await gotoReady(bob, url);
@@ -172,7 +172,7 @@ test("the first claim as a stranger animates only the claimed cells, and nothing
   expect(Object.values(seen).flat().every((m) => m === "drop")).toBe(true);
 });
 
-test("/account: a host picks a kit and a member picks a flight, and the board wears both", async ({ browser }) => {
+test("/account: a host picks a kit and a member picks a colour, and the board wears both", async ({ browser }) => {
   const host = await newPage(browser, `mq${run}@e2e.test`, "host");
   await host.goto("/account");
   const picker = host.getByTestId("kit-picker");
@@ -190,11 +190,11 @@ test("/account: a host picks a kit and a member picks a flight, and the board we
 
   const member = await newPage(browser, `mp${run}@e2e.test`);
   await member.goto("/account");
-  await member.getByTestId("flight-plum-pear").check();
+  await member.getByTestId("flight-plum").check();
   await member.getByTestId("flight-save").click();
   await expect(member.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await member.reload();
-  await expect(member.getByTestId("flight-plum-pear")).toBeChecked();
+  await expect(member.getByTestId("flight-plum")).toBeChecked();
   await gotoReady(member, url);
   await member.getByTestId("cell-2").click();
   await member.getByTestId("claim-submit").click();
@@ -202,7 +202,7 @@ test("/account: a host picks a kit and a member picks a flight, and the board we
   // A chosen flight: the outcome no longer introduces it.
   await expect(member.getByTestId("flight-line")).toHaveCount(0);
   await member.getByRole("button", { name: "I'll pay later" }).click();
-  await expect(member.getByTestId("cell-2")).toHaveAttribute("data-flight", "plum-pear");
+  await expect(member.getByTestId("cell-2")).toHaveAttribute("data-flight", /^plum-/);
 });
 
 /** The board rows' column count, the first cell's width and the pitch (a cell plus its wire), from the density section. */
@@ -238,11 +238,12 @@ test("the 50-line board fits a 390 × 664 phone: eight 44.75 px cells on 1 px wi
       const r = n.getBoundingClientRect();
       return n.tagName.toLowerCase() !== "svg" && Math.abs(r.width - 26) < 0.6 && Math.abs(r.height - 26) < 0.6;
     });
-    const glyph = all.find((n) => n.tagName.toLowerCase() === "svg" && n.getBoundingClientRect().width > 0);
-    return { number: number ? getComputedStyle(number).fontSize : null, disc: disc !== undefined, glyph: glyph ? Math.round(glyph.getBoundingClientRect().width) : null };
+    const tag = el.querySelector('[data-mark="tag"]');
+    return { number: number ? getComputedStyle(number).fontSize : null, disc: disc !== undefined, tag: tag ? { text: getComputedStyle(tag, "::before").content, size: getComputedStyle(tag).fontSize, svg: el.querySelector("svg") !== null } : null };
   });
-  // Under 56 px (Mosaic §5): the 26 px disc, a 14 px top-spot number, the 10 px glyph.
-  expect(sizes).toEqual({ number: "14px", disc: true, glyph: 10 });
+  // Under 56 px (Mosaic §5, Enamel §4a): the 26 px disc, a 14 px top-spot number, the 12 px initials tag, no glyph.
+  // The letters are CSS content (never the cell's own text), so the computed content carries its quotes.
+  expect(sizes).toEqual({ number: "14px", disc: true, tag: { text: '"DE"', size: "12px", svg: false } });
   // The feed card's thumbnail (96 px, 50 lines, 12 px cells) and the landing hero's (112 px): the top spot's disc keeps
   // a cream centre inside its double ring (Task 15a's parked check: measured here, not by eye).
   const discs = await page.getByTestId("thumb-sizes").locator('[data-place="1"] > span').evaluateAll((els) => els.map((e) => {
@@ -279,11 +280,11 @@ test("a draft's head at 390: the Draft pill sits on the media row's line, and no
   expect(await host.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("the flight picker at 390: eight 44.75 px cells (the 44 pt floor), nothing scrolling sideways", async ({ browser }) => {
+test("the colour picker at 390: eight 44.75 px cells (the 44 pt floor), nothing scrolling sideways", async ({ browser }) => {
   const page = await newPage(browser, `mf${run}@e2e.test`, "member", { width: 390, height: 664 });
   await page.goto("/account");
   const cells = page.getByTestId("flight-picker").locator('label:has(input[name="flight"])');
-  await expect(cells).toHaveCount(32);
+  await expect(cells).toHaveCount(8);
   // A cell is its face plus its 1 px right wire (border-box): 45.75 wide, a 44.75 px face, as the board's (§8).
   const geo = await cells.evaluateAll((els) => els.slice(0, 2).map((e) => {
     const r = e.getBoundingClientRect();
@@ -295,7 +296,7 @@ test("the flight picker at 390: eight 44.75 px cells (the 44 pt floor), nothing 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("the flight picker's focused cell rises above its neighbours, so its ring is never painted over (WCAG 2.4.7 / 2.4.11)", async ({ browser }) => {
+test("the colour picker's focused cell rises above its neighbours, so its ring is never painted over (WCAG 2.4.7 / 2.4.11)", async ({ browser }) => {
   const page = await newPage(browser, `mg${run}@e2e.test`, "member", { width: 390, height: 664 });
   await page.goto("/account");
   const grid = page.getByTestId("flight-picker");

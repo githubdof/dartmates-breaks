@@ -1,4 +1,4 @@
-// Measures the first-load JS of a route from a Turbopack build (Next 16): the root main files, the polyfills,
+// Measures the first-load JS and CSS of a route from a Turbopack build (Next 16): the root main files, the polyfills,
 // and the layout chain plus page entries of the route's client-reference manifest, each file gzipped once.
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -8,6 +8,7 @@ import { runInNewContext } from "node:vm";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ALLOWANCE_JS = 4036;
+const ALLOWANCE_CSS = 6144;
 
 function readManifest(dist, route) {
   const file = join(dist, "server", "app", ...route.split("/").filter(Boolean), "page_client-reference-manifest.js");
@@ -68,7 +69,9 @@ export function measureFirstLoad(o = {}) {
 
 export function checkAgainstBase(m, base) {
   const over = Math.max(0, m.js - (base.js + base.allowanceJs));
-  return { ok: over === 0, over };
+  // CSS is checked only against a base that carries an allowance for it (Enamel spec §10).
+  const overCss = base.allowanceCss === undefined ? 0 : Math.max(0, m.css - ((base.css ?? 0) + base.allowanceCss));
+  return { ok: over === 0 && overCss === 0, over, overCss };
 }
 
 function parseArgs(argv) {
@@ -115,14 +118,19 @@ async function main() {
     console.log(`served HTML of ${a["html-url"]}: ${html.length} chars scanned`);
   }
   if (a["write-base"]) {
-    writeFileSync(a["write-base"], `${JSON.stringify({ route, commit: a.commit, js: m.js, css: m.css, allowanceJs: ALLOWANCE_JS }, null, 2)}\n`);
+    writeFileSync(a["write-base"], `${JSON.stringify({ route, commit: a.commit, js: m.js, css: m.css, allowanceJs: ALLOWANCE_JS, allowanceCss: ALLOWANCE_CSS }, null, 2)}\n`);
   }
   if (a.check) {
     const base = JSON.parse(readFileSync(join(HERE, "first-load-base.json"), "utf8"));
     const r = checkAgainstBase(m, base);
     console.log(`base ${base.js} B (${base.commit}), allowance ${base.allowanceJs} B, now ${m.js} B`);
-    if (!r.ok) {
+    if (base.allowanceCss !== undefined) console.log(`css base ${base.css ?? 0} B, allowance ${base.allowanceCss} B, now ${m.css} B`);
+    if (r.over > 0) {
       console.error(`first-load js is ${r.over} B over the allowance`);
+      failed = true;
+    }
+    if (r.overCss > 0) {
+      console.error(`first-load css is ${r.overCss} B over the allowance`);
       failed = true;
     }
   }

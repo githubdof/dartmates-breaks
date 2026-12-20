@@ -96,7 +96,7 @@ export async function updateProfile(tx: Tx, caller: Caller, p: { displayName: st
 export async function updateFlight(tx: Tx, caller: Caller, p: { colour: FlightColour; shape: FlightShape }): Promise<void> {
   assertOnboarded(caller);
   // Error copy: recorded ruling 15.
-  if (!isFlightColour(p.colour) || !isFlightShape(p.shape)) throw new InvalidInput("Choose one of the 32 flights");
+  if (!isFlightColour(p.colour) || !isFlightShape(p.shape)) throw new InvalidInput("Choose one of the 8 colours");
   const [cur] = await tx.select({ colour: users.flightColour, shape: users.flightShape, chosenAt: users.flightChosenAt })
     .from(users).where(sql`${users.id} = ${caller.id}`).for("update");
   if (!cur) throw new NotFound("Account not found");

@@ -132,7 +132,7 @@ test("draft with a choice and 2nd place, edited and opened on straight fill; bro
   await stranger.clock.install();
   await stranger.clock.pauseAt(new Date(Date.now() + 1000));
   await stranger.goto(`${url}/result`);
-  await expect(stranger.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#17161A"); // a wall route (Mosaic §8)
+  await expect(stranger.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#14246E"); // the host's felt (Enamel §5.5)
   await stranger.getByTestId("reveal-skip").click();
   await expect(stranger.locator("[data-won]")).toHaveCount(2);
   await expect(stranger.locator("[data-flight]")).toHaveCount(0);

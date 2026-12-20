@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { BoardLegend } from "@/components/board-legend";
 import { GridPreview } from "./grid-preview";
 import { LAMP_POSITION, lampLayer } from "./lamp";
-import { KitSwatch } from "@/components/kit-swatch";
+import { Crest } from "@/components/crest";
 import { boardGeometry, columnsFor, GRID_COLS } from "./layout";
 
 const noop = () => {};
@@ -75,21 +75,28 @@ describe("cellMetrics: the §5 glyph and won-cell size rules", () => {
   });
 });
 
-describe("FlightSprite: one sprite, four silhouettes, a non-scaling stroke", () => {
-  it("renders each shape's path from FLIGHT_SHAPES once", () => {
+describe("FlightSprite: the one drawn dart, and no flight shape (Enamel §4a)", () => {
+  it("holds a single #dart symbol whose flight takes the current colour", () => {
     const h = html(createElement(FlightSprite));
     expect(h).toContain('aria-hidden="true"');
-    for (const s of Object.keys(FLIGHT_SHAPES) as FlightShape[]) {
-      expect(h).toContain(`id="flight-${s}"`);
-      expect(h).toContain(`d="${FLIGHT_SHAPES[s].path}"`);
-    }
-    expect(h.match(/vector-effect="non-scaling-stroke"/g)).toHaveLength(4);
+    expect(h.match(/<symbol /g)).toHaveLength(1);
+    expect(h).toContain('id="dart"');
+    expect(h).toContain('fill="currentColor"');
+    expect(h).not.toContain('id="flight-');
+    for (const s of Object.keys(FLIGHT_SHAPES) as FlightShape[]) expect(h).not.toContain(FLIGHT_SHAPES[s].path);
   });
 });
 
+const css = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
+const rule = (selector: string) => {
+  const start = css.indexOf(`${selector} {`);
+  expect(start).toBeGreaterThan(-1);
+  return css.slice(start, css.indexOf("}", start) + 1);
+};
+
 for (const px of [44, 56, 68] as const) {
   describe(`Cell at ${px} px: every §5 state, shape first`, () => {
-    it("open: cream, a toggle, no glyph", () => {
+    it("open: cream, a toggle, no tag", () => {
       const h = at(px, cell(1));
       expect(h).toContain('aria-label="Line 1, open"');
       expect(h).toContain('aria-pressed="false"');
@@ -98,7 +105,7 @@ for (const px of [44, 56, 68] as const) {
       expect(h).toContain('data-ink="ink"');
       expect(h).toContain(sizeVars(px));
       expect(h).not.toContain("bc-hatch");
-      expect(h).not.toContain("bc-glyph");
+      expect(h).not.toContain('data-mark="tag"');
       expect(h).not.toContain("data-flight");
     });
     it("selected: pressed, the four corner brackets, no check glyph", () => {
@@ -117,10 +124,11 @@ for (const px of [44, 56, 68] as const) {
       expect(h).toContain('data-mark="strike"');
       expect(h).toContain("bc-strike");
       expect(h).toContain("bc-hatch");
-      expect(h).toContain('data-glyph="filled"');
+      expect(h).toContain('data-tag="chip"');
+      expect(h).toContain('data-initials="MI"');
       expect(h).not.toContain("mike");
     });
-    it("claimed, others (sent folds into taken): hatch, chip, the holder's flight filled with an ink keyline", () => {
+    it("claimed, others (sent folds into taken): hatch, chip, the holder's tag in their colour with an ink keyline", () => {
       const h = at(px, cell(2, { state: "sent", flight: plum, holder: "mike" }));
       expect(h).toContain('aria-label="Line 2, taken"');
       expect(h).toContain('aria-disabled="true"');
@@ -128,33 +136,34 @@ for (const px of [44, 56, 68] as const) {
       expect(h).toContain("bc-hatch");
       expect(h).toContain('data-face="hatch"');
       expect(h).toContain("bc-chip");
-      expect(h).toContain('data-glyph="filled"');
-      expect(h).toContain('href="#flight-kite"');
+      expect(h).toContain('data-mark="tag" data-tag="chip"');
+      expect(h).toContain('data-initials="MI"');
+      expect(h).not.toContain("<svg");
       expect(h).toContain('data-flight="plum-kite"');
       expect(h).toContain(`--fc:${FLIGHT_COLOURS.plum.face}`);
       expect(h).not.toContain("bc-ring");
       expect(h).not.toContain("bc-sent");
       expect(h).not.toContain("mike");
     });
-    it("yours, not sent: your flight outlined, the yours ring ink outside", () => {
+    it("yours, not sent: your tag, the yours ring ink outside (there is no outline tag: the ring says yours)", () => {
       const h = at(px, cell(3, { state: "taken", mine: true, flight: yellow }));
       expect(h).toContain('aria-label="Line 3, yours, taken"');
       expect(h).toContain('data-mine="true"');
-      expect(h).toContain('data-glyph="outline"');
+      expect(h).toContain('data-tag="chip"');
       expect(h).toContain('data-ring="ink-out"');
       expect(h).toContain('data-mark="ring"');
       expect(h).toContain(sizeVars(px, { mine: true }));
       expect(h).not.toContain("bc-sent");
     });
-    it("yours, sent: your flight filled, the ring and the sent mark", () => {
+    it("yours, sent: your tag, the ring and the sent mark", () => {
       const h = at(px, cell(3, { state: "sent", mine: true, flight: yellow }));
       expect(h).toContain('aria-label="Line 3, yours, sent"');
-      expect(h).toContain('data-glyph="filled"');
+      expect(h).toContain('data-tag="chip"');
       expect(h).toContain("bc-ring");
       expect(h).toContain("bc-sent");
       expect(h).toContain('data-mark="sent"');
     });
-    it("overdue (host view): the red inset edge and the ! in the glyph's place, no flight drawn", () => {
+    it("overdue (host view): the red inset edge and the ! in the tag's place, no tag drawn", () => {
       const h = at(px, cell(5, { state: "taken", overdue: true, flight: plum }));
       expect(h).toContain('aria-label="Line 5, taken, overdue"');
       expect(h).toContain("bc-overdue");
@@ -163,7 +172,7 @@ for (const px of [44, 56, 68] as const) {
       expect(h).toContain('data-mark="overdue-glyph"');
       expect(h).toContain(">!<");
       expect(h).toContain("bc-chip");
-      expect(h).not.toContain("bc-glyph");
+      expect(h).not.toContain('data-mark="tag"');
     });
     it("paid: the holder's colour on the overlay, and the number ink switches per tier (Review Focus 3)", () => {
       for (const colour of Object.keys(FLIGHT_COLOURS) as FlightColour[]) {
@@ -174,18 +183,25 @@ for (const px of [44, 56, 68] as const) {
         expect(f.ink).toBe(f.tier === "dark" ? TOKENS.boardCream : TOKENS.boardInk);
         expect(h).toContain('data-face="face"');
         expect(h).toContain(`data-ink="${f.tier === "dark" ? "cream" : "ink"}"`);
-        expect(h).toContain('data-glyph="on-face"');
+        expect(h).toContain('data-tag="letters"');
         expect(h).toContain("bc-face");
         expect(h).not.toContain("bc-hatch");
       }
     });
-    it("yours, paid: the ring turns cream outside on a dark face, ink outside on a light one", () => {
-      const dark = at(px, cell(4, { state: "paid", mine: true, flight: petrol }));
+    it("yours, paid: the ring turns cream outside on a dark face, ink outside on a light one, and no tag is drawn (Enamel §4a ruling)", () => {
+      const dark = at(px, cell(4, { state: "paid", mine: true, flight: petrol, holder: "bullseyebex" }));
       expect(dark).toContain('aria-label="Line 4, yours, paid"');
       expect(dark).toContain('data-ring="cream-out"');
-      expect(at(px, cell(4, { state: "paid", mine: true, flight: yellow }))).toContain('data-ring="ink-out"');
+      const light = at(px, cell(4, { state: "paid", mine: true, flight: yellow, holder: "bullseyebex" }));
+      expect(light).toContain('data-ring="ink-out"');
+      // The face is your colour and the ring says it is yours: no tag element, no initials, and no rule left to size one.
+      for (const h of [dark, light]) { expect(h).not.toContain('data-mark="tag"'); expect(h).not.toContain("data-initials"); expect(h).toContain(`--fc:`); }
+      expect(css).not.toMatch(/\[data-mine\][^{]*\.bc-tag\[data-tag="letters"\]/);
+      // Yours and taken or sent keep the chip; yours and won keeps the won tag.
+      expect(at(px, cell(4, { state: "sent", mine: true, flight: yellow, holder: "bullseyebex" }))).toContain('data-tag="chip" data-initials="BU"');
+      expect(at(px, cell(4, { state: "paid", mine: true, place: 1, flight: yellow, holder: "bullseyebex" }))).toContain('data-tag="won" data-initials="BU"');
     });
-    it("reserved for a mini: the double steel rule and the m, no hatch, no glyph", () => {
+    it("reserved for a mini: the double steel rule and the m, no hatch, no tag", () => {
       const h = at(px, cell(6, { state: "reserved" }));
       expect(h).toContain('aria-label="Line 6, reserved for a mini"');
       expect(h).toContain("bc-double");
@@ -195,7 +211,7 @@ for (const px of [44, 56, 68] as const) {
       expect(h).toContain('data-mark="mini-label"');
       expect(h).toContain(">m<");
       expect(h).not.toContain("bc-hatch");
-      expect(h).not.toContain("bc-glyph");
+      expect(h).not.toContain('data-mark="tag"');
     });
     it("bonus: drawn as its state; the + is retired; a display-only cell is an image", () => {
       const h = html(createElement(Cell, { cell: cell(51, { state: "paid", bonus: true, flight: yellow }), px }));
@@ -206,14 +222,14 @@ for (const px of [44, 56, 68] as const) {
       expect(h).not.toContain(">+<");
     });
     for (const [place, name] of [[1, "top spot"], [2, "2nd place"], [3, "3rd place"]] as const) {
-      it(`won, ${name}: the black face, the cream bull with its ring, the holder's flight clear of it`, () => {
+      it(`won, ${name}: the black face, the cream bull with its ring, the holder's tag clear of it`, () => {
         const h = at(px, cell(23, { state: "paid", flight: plum, place }));
         expect(h).toContain(`aria-label="Line 23, ${name}"`);
         expect(h).toContain(`data-won="${place}"`);
         expect(h).toContain(`class="bc-bull" data-place="${place}"`);
         expect(h).toContain('data-face="won"');
         expect(h).toContain('data-mark="bull"');
-        expect(h).toContain('data-glyph="won"');
+        expect(h).toContain('data-tag="won"');
         expect(h).toContain(`--fc:${FLIGHT_COLOURS.plum.face}`);
         expect(h).toContain(sizeVars(px, { place }));
         expect(h).not.toContain("bc-hatch");
@@ -227,27 +243,49 @@ for (const px of [44, 56, 68] as const) {
       expect(h).not.toContain("bc-ring");
       expect(h).not.toContain("yours");
     });
-    it("kit view: an ink standard flight and the kit-light band; no data-flight and no --fc, whatever the data says", () => {
-      const claimed = at(px, cell(2, { state: "taken", flight: plum }), { view: "kit" });
+    it("kit view: the hatch, the band and the kit face; no glyph and no tag, no data-flight and no --fc, whatever the data says", () => {
+      // The fixtures carry a holder and a flight by mistake: the kit view still draws neither (K7).
+      const claimed = at(px, cell(2, { state: "taken", flight: plum, holder: "mike" }), { view: "kit" });
       expect(claimed).toContain('aria-label="Line 2, taken"');
-      expect(claimed).toContain('data-glyph="kit"');
-      expect(claimed).toContain('href="#flight-standard"');
       expect(claimed).toContain("bc-band");
       expect(claimed).toContain('data-mark="band"');
       expect(claimed).toContain("bc-hatch");
-      const paid = at(px, cell(4, { state: "paid", flight: plum }), { view: "kit" });
+      const paid = at(px, cell(4, { state: "paid", flight: plum, holder: "mike" }), { view: "kit" });
       expect(paid).toContain("--face:var(--kit-dark);--num:var(--board-cream)");
-      expect(paid).toContain('data-glyph="kit-paid"');
-      const won = at(px, cell(23, { state: "paid", flight: plum, place: 1 }), { view: "kit" });
-      expect(won).toContain('data-glyph="won-kit"');
+      const won = at(px, cell(23, { state: "paid", flight: plum, holder: "mike", place: 1 }), { view: "kit" });
       expect(won).toContain("bc-bull");
       for (const h of [claimed, paid, won]) {
+        expect(h).not.toContain('data-mark="tag"');
+        expect(h).not.toContain("<svg");
         expect(h).not.toContain("data-flight");
         expect(h).not.toContain("--fc");
       }
     });
+    it("tag: two parts give two initials, no handle gives a colour-only tag, and the handle itself is never in the markup", () => {
+      expect(at(px, cell(2, { state: "taken", flight: plum, holder: "treble_tess" }))).toContain('data-tag="chip" data-initials="TT"></span>');
+      expect(at(px, cell(2, { state: "taken", flight: plum, holder: null }))).toContain('data-tag="chip"></span>');
+      expect(at(px, cell(2, { state: "taken", flight: plum, holder: "treble_tess" }))).not.toContain("treble_tess");
+    });
+    it("tag: the letters are CSS content, never the button's text, so a cell's visible text stays inside its name (WCAG 2.5.3)", () => {
+      const h = at(px, cell(20, { state: "taken", flight: plum, holder: "treble_tess" }));
+      expect(h.replace(/<[^>]*>/g, "")).toBe("20");
+      expect(h).toContain('aria-label="Line 20, taken"');
+      expect(rule(".bc-tag::before")).toContain("content: attr(data-initials);");
+    });
   });
 }
+
+describe("Cell: the tag's limits and the Enamel finishes", () => {
+  it("legend minis and thumbnails draw no tag (under 24 px, Enamel §4a)", () => {
+    const c = cell(2, { state: "taken", flight: plum, holder: "mike" });
+    for (const size of ["xs", "thumb"] as const) expect(html(createElement(Cell, { cell: c, size }))).not.toContain('data-mark="tag"');
+  });
+  it("recesses open cells and raises paid ones in CSS, on the board only (Enamel §5.5)", () => {
+    expect(rule('.bc[data-state="open"]:not([data-size="thumb"]) .bc-in')).toContain("box-shadow: inset 0 1px 0 rgb(0 0 0 / .10);");
+    expect(rule('.bc[data-state="paid"]:not([data-won], [data-size="thumb"]) .bc-face')).toContain("box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -2px 0 var(--edge-lo);");
+    expect(css).not.toMatch(/\.bc-(glyph|knock|mark)\b/);
+  });
+});
 
 describe("Cell sizing without px", () => {
   it("leaves the §5 sizes to the container queries: no inline size vars on a fluid board cell", () => {
@@ -332,12 +370,6 @@ describe("LedgerRow: state as a word, the late time in red, one Paid button with
   });
 });
 
-const css = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
-const rule = (selector: string) => {
-  const start = css.indexOf(`${selector} {`);
-  expect(start).toBeGreaterThan(-1);
-  return css.slice(start, css.indexOf("}", start) + 1);
-};
 const fifty = Array.from({ length: 50 }, (_, i) => cell(i + 1, i % 5 === 1 ? { state: "taken", flight: plum } : {}));
 const plumLime: Kit = { dark: "plum", light: "lime" };
 
@@ -393,11 +425,12 @@ describe("Board (Mosaic §4, §5): the frame, the wire, the lamp, the kit", () =
     expect(h).not.toContain("data-flight");
     expect(h).not.toContain("--fc");
   });
-  it("kit view (the anonymous and non-holder board): a paid cell draws in the kit's dark face with the kit-paid glyph, never as an open cell", () => {
+  it("kit view (the anonymous and non-holder board): a paid cell draws in the kit's dark face with no glyph and no tag, never as an open cell", () => {
     const paid = [cell(1), cell(2, { state: "paid", flight: plum })];
     const kit = html(createElement(Grid, { cells: paid, lineCount: 2, label: "L", view: "kit" }));
     expect(kit).toContain("--face:var(--kit-dark)");
-    expect(kit).toContain('data-glyph="kit-paid"');
+    expect(kit).not.toContain('data-mark="tag"');
+    expect(kit).not.toContain("<svg");
     expect(kit).not.toContain("data-flight");
     expect(kit).not.toContain(FLIGHT_COLOURS.plum.face);
   });
@@ -405,6 +438,30 @@ describe("Board (Mosaic §4, §5): the frame, the wire, the lamp, the kit", () =
     const h = html(createElement(Grid, { cells: [cell(1), cell(2), cell(3, { state: "paid", bonus: true, flight: yellow })], lineCount: 2, label: "L" }));
     expect(h).toContain('class="mt-6 text-micro font-medium text-[var(--board-text-2)]">Bonus<');
     expect(h).toMatch(/class="board-wire relative mt-1 grid/);
+  });
+  it("glazes a closed board: data-glazed and one aria-hidden band, the frame's last child, and nothing on an open board", () => {
+    const closed = html(createElement(Grid, { cells: fifty, lineCount: 50, label: "L", heat: 4 }));
+    expect(closed).toMatch(/data-testid="board-frame"[^>]*data-glazed="true"|data-glazed="true"[^>]*data-testid="board-frame"/);
+    expect(closed.match(/class="board-glaze"/g)).toHaveLength(1);
+    expect(closed).toContain('<span aria-hidden="true" class="board-glaze"><i></i></span></div>');
+    const frame = closed.slice(closed.indexOf("data-grid-rows"));
+    expect(frame.indexOf('data-cell="50"')).toBeLessThan(frame.indexOf("board-glaze")); // every cell comes first
+    for (const heat of [0, 3, null] as const) {
+      const open = html(createElement(Grid, { cells: fifty, lineCount: 50, label: "L", heat }));
+      expect(open).not.toContain("data-glazed");
+      expect(open).not.toContain("board-glaze");
+    }
+  });
+  it("keeps the glaze off the bonus row and off thumbnails", () => {
+    const h = html(createElement(Grid, { cells: [cell(1), cell(2), cell(3, { state: "paid", bonus: true })], lineCount: 2, label: "L", heat: 4 }));
+    expect(h.match(/board-glaze/g)).toHaveLength(1);
+    expect(h.indexOf("board-glaze")).toBeLessThan(h.indexOf("board-wire"));
+    expect(html(createElement(GridPreview, { count: 12, heat: 4 }))).not.toContain("board-glaze");
+  });
+  it("draws the glaze as one clipped band of --gloss-full, 18 % wide, hidden while the lights are down", () => {
+    expect(rule(".board-glaze")).toMatch(/position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;/);
+    expect(rule(".board-glaze i")).toMatch(/width: 18%;[^}]*background: var\(--gloss-full\);[^}]*transform: rotate\(22deg\);/);
+    expect(css).toContain('[data-lights="down"] .board-glaze { opacity: 0; }');
   });
 });
 
@@ -417,7 +474,10 @@ describe("BoardLegend: mini cells beside words, spaces between", () => {
     expect(h).toContain(`--face:${FLIGHT_COLOURS.yellow.face}`);
     expect(h).toMatch(/data-state="sent" data-size="xs" data-mine="true"/);
     expect(h).toContain("bc-sent");
-    expect(h.match(/width:16px;height:16px/g)).toHaveLength(5);
+    // 16 px at 360, 20 px from 390 (Enamel §4): the wrapper sizes the mini, the cell fills it.
+    expect(h.match(/class="block size-4 min-\[390px\]:size-5"/g)).toHaveLength(5);
+    expect(h).not.toMatch(/width:16px|width:20px/);
+    expect(h).not.toContain('data-mark="tag"');
     expect(h).not.toContain("·");
   });
   it("member with no flight given (no viewer flight at all): a standard flight in the kit's dark colour", () => {
@@ -455,11 +515,20 @@ describe("GridPreview: the kit-view thumbnail", () => {
   });
 });
 
-describe("KitSwatch: 20 × 10, dark | light, decorative", () => {
-  it("splits the kit's two faces and says nothing to a screen reader", () => {
-    const h = html(createElement(KitSwatch, { kit: { dark: "plum", light: "lime" } }));
+describe("Crest: the host's two enamels as a round pin, halves, decorative (Enamel §5.4)", () => {
+  const crest = (size: 20 | 32 | 64) => html(createElement(Crest, { kit: { dark: "plum", light: "lime" }, size }));
+  it("splits dark | light inside a steel rim and says nothing to a screen reader", () => {
+    const h = crest(20);
     expect(h).toContain('aria-hidden="true"');
-    expect(h).toContain("h-[10px] w-5");
-    expect(h).toContain(`linear-gradient(90deg, ${FLIGHT_COLOURS.plum.face} 50%, ${FLIGHT_COLOURS.lime.face} 50%)`);
+    expect(h).toContain('data-testid="crest"');
+    expect(h).toContain('width="20"'); expect(h).toContain('height="20"');
+    expect(h.indexOf(FLIGHT_COLOURS.plum.face)).toBeLessThan(h.indexOf(FLIGHT_COLOURS.lime.face));
+    expect(h).toContain("var(--steel-hi)");
+    expect(h).not.toMatch(/aria-label|<title|plum|lime/i);
+  });
+  it("carries gloss at 32 and 64 only (the 24 px rule)", () => {
+    expect(crest(20)).not.toContain("var(--gloss)");
+    expect(crest(32)).toContain("var(--gloss)");
+    expect(crest(64)).toContain("var(--gloss)");
   });
 });

@@ -84,9 +84,15 @@ describe("measureFirstLoad", () => {
 
 describe("checkAgainstBase", () => {
   it("checks the allowance against the base", () => {
-    expect(checkAgainstBase({ js: 10_000 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: true, over: 0 });
-    expect(checkAgainstBase({ js: 12_036 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: true, over: 0 });
-    expect(checkAgainstBase({ js: 12_100 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: false, over: 64 });
+    expect(checkAgainstBase({ js: 10_000, css: 0 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: true, over: 0, overCss: 0 });
+    expect(checkAgainstBase({ js: 12_036, css: 0 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: true, over: 0, overCss: 0 });
+    expect(checkAgainstBase({ js: 12_100, css: 0 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: false, over: 64, overCss: 0 });
+  });
+  it("checks the CSS allowance when the base carries one, and ignores CSS when it does not", () => {
+    const base = { js: 8_000, css: 12_268, allowanceJs: 4_036, allowanceCss: 6_144 };
+    expect(checkAgainstBase({ js: 9_000, css: 18_412 }, base)).toEqual({ ok: true, over: 0, overCss: 0 });
+    expect(checkAgainstBase({ js: 9_000, css: 18_500 }, base)).toEqual({ ok: false, over: 0, overCss: 88 });
+    expect(checkAgainstBase({ js: 9_000, css: 99_999 }, { js: 8_000, allowanceJs: 4_036 })).toEqual({ ok: true, over: 0, overCss: 0 });
   });
 });
 
@@ -110,5 +116,13 @@ describe("CLI", () => {
     const d = fakeDist({ root: ["r1.js"], page: ["pg.js"] });
     expect(run("--dist", d, "--forbid").code).toBe(1);
     expect(run("--dist", d, "--write-base", join(d, "b.json")).out).toMatch(/--commit/);
+  });
+  it("checks the repo's own base, which carries both allowances", () => {
+    expect(JSON.parse(readFileSync(join(__dirname, "../../scripts/first-load-base.json"), "utf8"))).toMatchObject({ js: 203120, css: 12268, allowanceJs: 4036, allowanceCss: 6144 });
+  });
+  it("writes the CSS allowance into a new base", () => {
+    const d = fakeDist({ root: ["r1.js"], page: ["pg.js"] });
+    expect(run("--dist", d, "--write-base", join(d, "b.json"), "--commit", "abc1234").code).toBe(0);
+    expect(JSON.parse(readFileSync(join(d, "b.json"), "utf8"))).toMatchObject({ commit: "abc1234", allowanceJs: 4036, allowanceCss: 6144 });
   });
 });

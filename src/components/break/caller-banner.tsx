@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { FLIGHT_COLOURS, type Flight, type Kit } from "@/domain/flights";
-import { FlightGlyph } from "@/components/flight-glyph";
+import { Dart } from "@/components/dart";
 
 type Props = {
   /** One line of the caller copy set (§7), never anything else. */
@@ -10,7 +10,7 @@ type Props = {
   kit: Kit;
   /** A call's 4 px left rule: the winner's flight colour (member view), --red / --green (kit view). Absent: the kit's dark. */
   rule?: string;
-  /** Member view's call only: the winner's glyph at 24 px with a 1.5 px cream keyline (§6, the one exception). */
+  /** Member view's call only: a 40 px dart in the winner's colour with a cream keyline (Enamel §4a). */
   flight?: Flight | null;
   /** Drop in (180 ms, a 2 px overshoot). False shows it still. */
   play?: boolean;
@@ -21,7 +21,7 @@ export function CallerBanner({ text, kit, rule, flight = null, play = false }: P
   const call = rule ?? FLIGHT_COLOURS[kit.dark].face;
   return (
     <div aria-hidden data-testid="caller" data-play={play || undefined} className="caller-banner" style={{ "--call": call } as CSSProperties}>
-      {flight && <FlightGlyph flight={flight} size={24} keyline="var(--board-cream)" strokeWidth={1.5} />}
+      {flight && <Dart colour={flight.colour} size={40} keyline="var(--board-cream)" />}
       <p>{text}</p>
     </div>
   );

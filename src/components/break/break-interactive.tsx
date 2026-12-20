@@ -24,7 +24,7 @@ import { LineList } from "./line-list";
 import type { PhotoSrc } from "@/photos/urls";
 import { PaySheet } from "./pay-sheet";
 import { nextPendingOwe, owedAfterClaim } from "./pay-copy";
-import { barCheckout, barShown, claimBar, failureNote, limitText, sentNote } from "./claim-bar-state";
+import { barCheckout, barPill, barShown, claimBar, failureNote, limitText, sentNote } from "./claim-bar-state";
 import { toGoText } from "./frame-copy";
 import { cellNote, isRepeat, isSelectable, loginHref, onboardingHref, claimAnnouncement, reconcileSelection, selectionAnnouncement, takenAnnouncement, toggleSelection } from "./selection";
 import { useAutoRefresh } from "./use-auto-refresh";
@@ -43,6 +43,8 @@ export type BreakInteractiveProps = {
   shareUrl: string;
   /** The "You have …" line: under the legend, inside the 390 × 664 budget (Mosaic §8). */
   underBoard?: React.ReactNode;
+  /** The Share button, on the same row as Grid | List. */
+  share?: React.ReactNode;
   /** The legend's flight: the viewer's own (recorded ruling 20). The island draws the legend, so it follows the held board. */
   legendFlight: Flight | null;
   /** The break's lead photo for the pay sheet's header; null when it has none. */
@@ -468,10 +470,12 @@ export function BreakInteractive(p: BreakInteractiveProps) {
       <div className="mt-5">
         <BoardLegend view={board.held ? board.held.view : p.boardView} flight={(board.held && heldLegendFlight(board.from)) || p.legendFlight} kit={p.kit} />
       </div>
-      {p.underBoard}
-      {/* Grid | List stands (first design §5.4); the budget has no row for it above the board, so it sits here (recorded ruling 23). */}
-      <div className="mt-3 flex min-h-11 items-center justify-end">
+      {/* One row under the legend (Enamel §13): "You have …" left, Grid | List and Share right, top-aligned, so a long
+          line wraps beside the controls. */}
+      <div className="mt-1 flex items-start gap-3">
+        <div className="min-w-0 flex-1">{p.underBoard}</div>
         <SegmentedControl label="Show lines as" value={view} onChange={setView} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} />
+        {p.share}
       </div>
       {note && <p className="mt-2 inline-block rounded bg-[var(--board-cream)] px-2 py-1 text-small text-red" data-testid="bar-note">{note}</p>}
       <p role="status" aria-live="polite" className="sr-only"><span key={announce.n}>{announce.text}</span></p>
@@ -480,6 +484,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
         bar={bar}
         status={p.status}
         toGo={barCheckout({ status: p.status, openCount: shownOpen })}
+        pill={barPill({ status: p.status, openCount: shownOpen })}
         pending={pending}
         count={stepCount}
         onCount={(n) => { setCount(n); claimer.newBatch(); }}

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { shapeGrid } from "@/domain/breaks/grid";
@@ -10,6 +10,7 @@ import { daysSince, formatDeadline, formatLate } from "@/lib/time";
 import { viewerZone } from "@/lib/zone";
 import { pageShare } from "@/lib/share-text";
 import type { BoardView } from "@/components/grid/cell";
+import { kitVars } from "@/components/grid/grid";
 import { StatusPill } from "@/components/status-pill";
 import { CopyButton } from "@/components/copy-button";
 import { ButtonLink } from "@/components/button";
@@ -19,10 +20,10 @@ import { BreakInteractive } from "@/components/break/break-interactive";
 import { bonusGoesWith, commitmentShort, payeeFor } from "@/components/break/pay-copy";
 import { onboardingHref, parsePick } from "@/components/break/selection";
 import { closesText, hostedByText, hostLabel, hostRecordLines, mediaText, payWithinText, perPersonText, pickingText, trustText, youHaveText } from "@/components/break/frame-copy";
-import { KitSwatch } from "@/components/kit-swatch";
+import { Crest } from "@/components/crest";
 import { HostTools } from "@/components/ledger/host-tools";
 import type { LedgerRowView } from "@/components/ledger/ledger-view";
-import { wallViewport } from "@/app/wall";
+import { feltOf, feltViewport, wallViewport } from "@/app/wall";
 import { EditPhotosSheet } from "@/components/photos/edit-photos-sheet";
 import { MAX_PHOTOS } from "@/domain/photos/types";
 import { prizeStripPrizes, toStripPhotos } from "@/photos/strip-data";
@@ -37,10 +38,18 @@ import { pagePhotos } from "@/photos/page-photos";
 import { holderSet, photoAudience, photoViewer } from "@/photos/viewer";
 import { loadBreak } from "./load";
 
-/** The break page is on the wall from this task on: its browser chrome follows (Mosaic §8, recorded ruling 12). */
-export const viewport = wallViewport;
-
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ pick?: string | string[] }> };
+
+/**
+ * The browser chrome follows the room (Enamel §5.5): the host's felt, or the neutral wall when there is no break to
+ * show. Shares the page's one transaction (React cache).
+ */
+export async function generateViewport({ params }: Pick<Props, "params">): Promise<Viewport> {
+  const { id } = await params;
+  if (!isUuid(id)) return wallViewport;
+  const { view } = await loadBreak(id);
+  return feltViewport(view ? view.page.host.kit : null);
+}
 
 export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
   const { id } = await params;
@@ -107,7 +116,7 @@ export default async function BreakPage({ params, searchParams }: Props) {
   }));
 
   return (
-    <main data-wall className="mx-auto max-w-[600px] px-4 pb-6 sm:px-6">
+    <main data-wall data-felt={feltOf(grid.kit)} style={kitVars(grid.kit)} className="mx-auto max-w-[600px] px-4 pb-6 sm:px-6">
       <ViewerRoot photos={pp?.viewer ?? []}>
       {/* Mosaic §8: the title in Big Shoulders, two lines at most; one 24 px media row; no thumbnail while there are no photos. */}
       <section className={pp?.lead ? undefined : "mt-3"}>
@@ -130,10 +139,10 @@ export default async function BreakPage({ params, searchParams }: Props) {
           {status === "draft" && <span className="rounded-full bg-[var(--board-cream)]"><StatusPill status="draft" /></span>}
           {page.host.handle ? (
             <Link href={`/h/${page.host.handle}`} data-testid="host-line" className="inline-flex items-center gap-1.5 text-[var(--board-text-3)] hover:underline hover:underline-offset-4">
-              {hostedByText(hostRef, trustText(trust))}<KitSwatch kit={grid.kit} />
+              <Crest kit={grid.kit} size={20} />{hostedByText(hostRef, trustText(trust))}
             </Link>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-[var(--board-text-3)]">{hostedByText(hostRef, trustText(trust))}<KitSwatch kit={grid.kit} /></span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--board-text-3)]"><Crest kit={grid.kit} size={20} />{hostedByText(hostRef, trustText(trust))}</span>
           )}
         </p>
       </section>
@@ -170,10 +179,11 @@ export default async function BreakPage({ params, searchParams }: Props) {
         payWithin={status === "open" ? payWithinText(b.paymentWindowHours) : null}
         legendFlight={legendFlight}
         lead={pp?.lead ?? null}
+        share={share && <CopyButton value={share} label="Share" copiedLabel="Copied" testId="share" />}
         underBoard={
           <>
             {/* Plain text in this plan; it becomes the Show mine toggle in the game-structure plan (recorded ruling 1). */}
-            {youHave && <p className="mt-1 text-small text-[var(--board-text-2)]" data-testid="you-have">{youHave}</p>}
+            {youHave && <p className="text-small text-[var(--board-text-2)]" data-testid="you-have">{youHave}</p>}
           </>
         }
       >
@@ -181,7 +191,6 @@ export default async function BreakPage({ params, searchParams }: Props) {
           <p className="mt-1 text-small text-[var(--board-text-2)]">Draw locked before opening. <Link href="/legal/draw" className="underline underline-offset-4">How it works</Link></p>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          {share && <CopyButton value={share} label="Share" copiedLabel="Copied" testId="share" />}
           {grid.hostView && status === "draft" && <ButtonLink href={`/host/${id}/edit`} variant="secondary" data-testid="edit-draft">Edit draft</ButtonLink>}
           {grid.hostView && photos && (status === "open" || status === "filled") && (
             <EditPhotosSheet

@@ -105,4 +105,7 @@ export const TOKENS = {
   boardText3: "#B3ADA3",
   red: "#C8102E",
   green: "#1E7A4C",
+  feltPetrol: "#053547",
+  feltBlue: "#14246E",
+  feltPlum: "#4A0E37",
 } as const;

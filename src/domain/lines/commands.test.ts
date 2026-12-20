@@ -345,7 +345,7 @@ describe("releaseForBuyer", () => {
       expect(rows[2].claimedAt).toBeNull(); expect(rows[2].priceCents).toBeNull();
       const evs = await tx.select().from(events).where(sql`${events.breakId} = ${b.id} and ${events.type} = 'line.released'`)
         .orderBy(sql`(${events.payload}->>'number')::int`);
-      expect(evs.map((e) => e.payload)).toEqual([{ number: 3, reason: "host_dropped" }, { number: 6, reason: "host_dropped" }]);
+      expect(evs.map((e) => e.payload)).toEqual([{ number: 3, reason: "host_dropped", ownerId: a.id }, { number: 6, reason: "host_dropped", ownerId: a.id }]);
     });
   });
   it("releases nothing if one line changed hands or is paid", async () => {
@@ -469,7 +469,7 @@ describe("releaseLine", () => {
       // events.id is a random uuid and created_at = now() is identical within one tx, so order by the released number.
       const evs = await tx.select().from(events).where(sql`${events.breakId} = ${b.id} and ${events.type} = 'line.released'`)
         .orderBy(sql`(${events.payload}->>'number')::int`);
-      expect(evs.map((e) => e.payload)).toEqual([{ number: 1, reason: "host_dropped" }, { number: 2, reason: "withdrawn" }]);
+      expect(evs.map((e) => e.payload)).toEqual([{ number: 1, reason: "host_dropped", ownerId: a.id }, { number: 2, reason: "withdrawn", ownerId: a.id }]);
     });
   });
   it("a buyer cannot release someone else's line", async () => {

@@ -84,7 +84,11 @@ export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT,
   return (
     <div role="group" aria-label={label} onKeyDown={onKeyDown} data-view={view} style={kitVars(kit)} className={`@container relative w-full ${GRID_MAX_W[tier]} touch-manipulation`}>
       {heat !== null && <span aria-hidden data-testid="lamp" className="board-lamp" style={lampLayer(heat)} />}
-      <div data-grid-rows data-testid="board-frame" className={`board-frame relative grid ${GRID_COLS[tier]}`}>{numbered.map(renderCell)}</div>
+      {/* A closed board is glazed (Enamel §5.5): one static band, the frame's last child, so the first children stay cells. */}
+      <div data-grid-rows data-testid="board-frame" data-glazed={heat === 4 || undefined} className={`board-frame relative grid ${GRID_COLS[tier]}`}>
+        {numbered.map(renderCell)}
+        {heat === 4 && <span aria-hidden className="board-glaze"><i /></span>}
+      </div>
       {bonus.length > 0 && (
         <>
           <p className="mt-6 text-micro font-medium text-[var(--board-text-2)]">Bonus</p>

@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db } from "@/db/client";
-import { getDrawResult } from "@/domain/draws/queries";
 import { QUICKNET } from "@/crypto/beacon";
 import type { PublicInputs } from "@/crypto/verify";
 import { env } from "@/lib/env";
@@ -12,20 +10,21 @@ import { viewerZone } from "@/lib/zone";
 import { shareText } from "@/lib/share-text";
 import { LocalTime } from "@/components/local-time";
 import { CopyField } from "@/components/copy-field";
-import { getCaller } from "@/auth/session";
-import { getBreakPage } from "@/domain/breaks/queries";
 import { shapeGrid } from "@/domain/breaks/grid";
 import { placesOf, type Place } from "@/domain/draws/places";
 import { hostLabel } from "@/components/break/frame-copy";
 import { withPlaces } from "./board-cells";
-import { placeLabel, topSpotText } from "./reveal-plan";
+import { placeLabel } from "./reveal-plan";
+import { posterParts } from "./poster";
 import { ShareButton } from "./share-button";
 import { Reveal } from "./reveal";
 import { Verify } from "./verify";
-import { wallViewport } from "@/app/wall";
-import { breakPhotos } from "@/domain/photos/queries";
+import { feltOf, feltViewport, wallViewport } from "@/app/wall";
+import { kitVars } from "@/components/grid/grid";
+import { Crest } from "@/components/crest";
+import { loadResult } from "./load";
 import { pagePhotos } from "@/photos/page-photos";
-import { holderSet, photoAudience, photoViewer } from "@/photos/viewer";
+import { photoAudience } from "@/photos/viewer";
 import { photoStorage } from "@/storage/photo-storage";
 import { PrizesBlock } from "@/components/photos/prizes-block";
 import { placeRows } from "@/components/photos/prizes-model";
@@ -33,35 +32,30 @@ import { ViewerRoot } from "@/components/photos/viewer-root";
 
 type Props = { params: Promise<{ id: string }> };
 
-/** A wall route (Mosaic §8): its browser chrome follows the page (recorded ruling 12). */
-export const viewport = wallViewport;
+/** The browser chrome follows the room (Enamel §5.5): the host's felt, or the neutral wall when there is no result to show. */
+export async function generateViewport({ params }: Props): Promise<Viewport> {
+  const { id } = await params;
+  if (!isUuid(id)) return wallViewport;
+  const { data } = await loadResult(id);
+  return feltViewport(data ? data.page.host.kit : null);
+}
 
-// The wall's text (Mosaic §4): titles 16.8:1, captions 11.5:1. Big Shoulders 800 for the headline (40/40).
+// The wall's text (Mosaic §4): titles 16.8:1, captions 11.5:1. The headline is the poster (Enamel §5.6): Big Shoulders 900, 56/52.
 const TEXT = "text-[color:var(--board-text)]";
 const CAPTION = "text-[color:var(--board-text-2)]";
-const DISPLAY = "font-shoulders text-wall-display font-extrabold";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   if (!isUuid(id)) return {};
-  const res = await db.transaction((tx) => getDrawResult(tx, id));
+  // One transaction, shared with generateViewport and the page (React cache).
+  const res = (await loadResult(id)).data?.res;
   return res ? { title: `${res.breakTitle}: result`, description: `Top spot: line ${res.ranking[0]}. Check the draw yourself.` } : {};
 }
 
 export default async function ResultPage({ params }: Props) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const caller = await getCaller();
-  const now = new Date();
-  const data = await db.transaction(async (tx) => {
-    const res = await getDrawResult(tx, id);
-    if (!res) return null;
-    const page = await getBreakPage(tx, id);
-    if (!page) return null;
-    // The holders of a drawn break are the owners of its entries. No Storage call inside the transaction.
-    const viewer = photoViewer(caller, { hostId: page.break.hostId, holderIds: holderSet(res.entries.map((e) => e.ownerId)) });
-    return { res, page, viewer, photos: await breakPhotos(tx, id, viewer) };
-  });
+  const { caller, now, data } = await loadResult(id);
   if (!data) notFound();
   const { res, page, viewer, photos } = data;
   const handleOf: Record<number, string> = Object.fromEntries(res.entries.map((e) => [e.number, e.handleAtDraw]));
@@ -86,6 +80,7 @@ export default async function ResultPage({ params }: Props) {
     seedCommitment: res.seedCommitment,
   };
   const top = res.ranking[0];
+  const poster = posterParts(top);
   const share = shareText({ state: "ran", topLine: top, topHandle: handleOf[top] || null, url: `${env().APP_URL}/b/${id}/result` });
   const relayUrl = `${QUICKNET.relays[0]}/${QUICKNET.chainHash}/public/${res.draw.beaconRound}`;
   const zone = await viewerZone();
@@ -94,14 +89,15 @@ export default async function ResultPage({ params }: Props) {
   const when = (d: Date) => <LocalTime iso={d.toISOString()} fallback={formatDateTime(d, zone.tz, zone.labelled)} kind="datetime" />;
 
   return (
-    <main data-wall className="mx-auto max-w-[600px] px-4 pb-8 sm:px-6">
+    <main data-wall data-felt={feltOf(grid.kit)} style={kitVars(grid.kit)} className="mx-auto max-w-[600px] px-4 pb-8 sm:px-6">
       <ViewerRoot photos={pp.viewer}>
       {res.draw.beaconSignature === "fake" && (
         <div role="alert" data-testid="fake-beacon" className="mt-4 rounded-card border border-red bg-card px-4 py-3 text-small text-red">
           Test draw. This used stand-in randomness, so it proves nothing. Real draws never show this box.
         </div>
       )}
-      <p className="mt-4 text-small"><Link href={`/b/${id}`} className={`${CAPTION} underline underline-offset-4`}>{res.breakTitle}</Link></p>
+      {/* The poster (crest and title, kicker, line, handle, prize) is centred: it sits over a board that is centred in its column. */}
+      <p className="mt-4 flex items-center justify-center gap-2 text-small"><Crest kit={grid.kit} size={32} /><Link href={`/b/${id}`} className={`${CAPTION} underline underline-offset-4`}>{res.breakTitle}</Link></p>
       <Reveal
         breakId={id}
         lineCount={page.break.lineCount}
@@ -114,8 +110,12 @@ export default async function ResultPage({ params }: Props) {
         hostName={hostLabel(page.host)}
         view={grid.showHolders ? "member" : "kit"}
         headline={
-          <>
-            <h1 id="top-spot" data-testid="winner" className={`${DISPLAY} ${TEXT}`}>{topSpotText(top)}</h1>
+          <div className="text-center">
+            {/* Two lines, one sentence: the h1's text is still "Top spot: line N" (.poster-line capitalises the first letter in CSS). */}
+            <h1 id="top-spot" data-testid="winner" className={TEXT}>
+              <span className={`block text-headline font-semibold ${CAPTION}`}>{poster.kicker}</span>{" "}
+              <span className="poster-line block font-shoulders font-shoulders-black text-poster">{poster.line}</span>
+            </h1>
             <p className={`mt-2 text-headline font-semibold ${TEXT}`}>{handle(top)}</p>
             {winner?.itemName && <p className={CAPTION}>Wins {winner.itemName}.</p>}
             {winner && !winner.itemName && <p className={CAPTION}>Picks one of the prize choices.</p>}
@@ -124,7 +124,7 @@ export default async function ResultPage({ params }: Props) {
                 {others.map((a) => <li key={a.rank}>{placeLabel(a.rank)} place: {a.winnerHandle ? `@${a.winnerHandle}` : "unknown"}{a.itemName ? `, ${a.itemName}` : ""}.</li>)}
               </ul>
             )}
-          </>
+          </div>
         }
         after={
           <>

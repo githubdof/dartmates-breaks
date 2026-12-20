@@ -15,7 +15,7 @@ import { outcomeText } from "./selection";
 import { giveBackPrompt, lateReleaseText, payHeadline, releaseText, retryRandomLabel, SENT_HINT, SENT_HINT_KEY } from "./pay-copy";
 import type { Owe } from "./use-pay-sheet";
 import type { Flight } from "@/domain/flights";
-import { FlightGlyph } from "@/components/flight-glyph";
+import { Dart } from "@/components/dart";
 import type { PhotoSrc } from "@/photos/urls";
 import { PayBreakHeader } from "./pay-break-header";
 
@@ -136,8 +136,8 @@ export function PaySheet(p: Props) {
             <p className="font-semibold" data-testid="pay-outcome">{outcomeText(p.outcome.got, p.outcome.taken)}</p>
             {p.flightLine && (
               <p className="flex items-center gap-2 text-small" data-testid="flight-line">
-                <FlightGlyph flight={p.flightLine} size={20} />
-                <span>This is your flight. <Link href="/account" className="underline underline-offset-4">Change it in your account.</Link></span>
+                <Dart colour={p.flightLine.colour} size={20} />
+                <span>This is your colour. <Link href="/account" className="underline underline-offset-4">Change it in your account.</Link></span>
               </p>
             )}
             {retryCount > 0 && (

@@ -92,15 +92,26 @@ for (const [width, cols] of [[390, 8], [360, 7], [320, 6], [1024, 10]] as const)
   });
 }
 
-test("theme-color is the wall on wall routes and paper elsewhere (Mosaic §8)", async ({ browser }) => {
+test("theme-color is the host's felt on a break, the wall on the other wall routes and paper elsewhere (Mosaic §8, Enamel §5.5)", async ({ browser }) => {
   const page = await anonymous(browser, 390, 664);
+  const felt: string[] = [url]; // the seeded host has the default kit: blue
   // Each wall route joins this list in the task that puts it on the wall (Task 8, Task 15a, Task 15b; the result page's wall theme color is checked in journey 2 by Task 13; recorded ruling 12).
-  const wall: string[] = [url, "/", "/breaks", `/h/lh${run}`];
+  const wall: string[] = ["/", "/breaks", `/h/lh${run}`];
+  for (const path of felt) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="theme-color"]'), path).toHaveAttribute("content", "#14246E");
+    // The room itself, not only the browser chrome: html, body and the header paint the same felt.
+    expect(await page.evaluate(() => [document.documentElement, document.body, document.querySelector("header")!].map((el) => getComputedStyle(el).backgroundColor)), path)
+      .toEqual(["rgb(20, 36, 110)", "rgb(20, 36, 110)", "rgb(20, 36, 110)"]);
+    // The piping starts directly under the header (the top of <main>) and never widens the page.
+    expect(await page.evaluate(() => Math.round(document.querySelector("main")!.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom)), path).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+  }
   for (const path of wall) {
     await page.goto(path);
     await expect(page.locator('meta[name="theme-color"]'), path).toHaveAttribute("content", "#17161A");
   }
-  for (const path of ["/legal/draw", "/login", ...["/", "/breaks", url, `/h/lh${run}`].filter((p) => !wall.includes(p))]) {
+  for (const path of ["/legal/draw", "/login", ...["/", "/breaks", url, `/h/lh${run}`].filter((p) => !wall.includes(p) && !felt.includes(p))]) {
     await page.goto(path);
     await expect(page.locator('meta[name="theme-color"]'), path).toHaveAttribute("content", "#F6F5F1");
   }

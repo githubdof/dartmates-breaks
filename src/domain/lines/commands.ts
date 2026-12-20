@@ -220,7 +220,7 @@ export async function releaseLine(tx: Tx, caller: Caller, p: { breakId: string; 
   if (p.reason === "withdrawn" ? cur.ownerId !== caller.id : !isHost) throw new NotAuthorized("You can't release that line");
   if (p.reason === "overdue" && !isOverdue(cur, b)) throw new InvalidInput("That claim is not overdue yet");
   await tx.update(lines).set({ ownerId: null, claimedAt: null, sentAt: null, priceCents: null, claimBatchId: null }).where(sql`${lines.breakId} = ${b.id} and ${lines.number} = ${p.number}`);
-  await appendEvent(tx, { breakId: b.id, actorId: caller.id, type: "line.released", payload: { number: p.number, reason: p.reason } });
+  await appendEvent(tx, { breakId: b.id, actorId: caller.id, type: "line.released", payload: { number: p.number, reason: p.reason, ownerId: cur.ownerId } });
   await dropOrphanBonus(tx, b, cur.ownerId, caller.id);
 }
 
@@ -261,7 +261,7 @@ export async function releaseForBuyer(tx: Tx, caller: Caller, p: { breakId: stri
   await tx.update(lines).set({ ownerId: null, claimedAt: null, sentAt: null, priceCents: null, claimBatchId: null })
     .where(sql`${lines.breakId} = ${b.id} and ${inArray(lines.number, numbers)} and ${lines.ownerId} = ${p.ownerId} and ${lines.paidAt} is null`);
   for (const n of numbers) {
-    await appendEvent(tx, { breakId: b.id, actorId: caller.id, type: "line.released", payload: { number: n, reason: p.reason } });
+    await appendEvent(tx, { breakId: b.id, actorId: caller.id, type: "line.released", payload: { number: n, reason: p.reason, ownerId: p.ownerId } });
   }
   await dropOrphanBonus(tx, b, p.ownerId, caller.id);
   return { released: numbers };

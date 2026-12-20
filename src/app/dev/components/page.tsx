@@ -28,7 +28,8 @@ const THEM: Flight[] = [
   { colour: "pink", shape: "kite" }, { colour: "lime", shape: "pear" }, { colour: "plum", shape: "slim" },
 ];
 const BASE = { state: "open", mine: false, overdue: false, bonus: false, holder: null, flight: null, place: null } as const;
-const cell = (number: number, o: Record<string, unknown> = {}) => ({ ...BASE, number, ...o }) as CellData;
+/** Member-view fixtures carry a holder, so the initials tag shows: yours and theirs. */
+const cell = (number: number, o: Record<string, unknown> = {}) => ({ ...BASE, number, holder: o.flight ? (o.mine ? "bullseyebex" : "treble_tess") : null, ...o }) as CellData;
 
 /** Every §5 state in the member view (holders, the host and admins see these). */
 const MEMBER: { name: string; cell: CellData; selected?: boolean; struck?: boolean }[] = [
@@ -96,10 +97,24 @@ export default function ComponentsPage() {
         <Grid cells={board.slice(0, 12).map((c) => ({ ...c, holder: null, flight: null, mine: false }) as BoardCell)} lineCount={12} label="Lines, 4 to go" view="kit" kit={KIT} heat={1} />
         <BoardLegend view="kit" flight={null} kit={KIT} />
       </section>
+      <section className="-mx-4 space-y-3 px-4 py-4 sm:-mx-6 sm:px-6" style={WALL} data-testid="glazed">
+        <h2 className="text-headline font-semibold">Closed board, glazed</h2>
+        <Grid cells={board.slice(0, 12).map((c) => ({ ...c, state: "paid", overdue: false, holder: null, flight: null, mine: false }) as BoardCell)} lineCount={12} label="Lines, 0 to go" view="kit" kit={KIT} heat={4} />
+      </section>
       <section className="-mx-4 space-y-3 px-4 py-4 sm:-mx-6 sm:px-6" style={WALL} data-testid="states-member">
         <h2 className="text-headline font-semibold">Every state, member view</h2>
         <div className="flex flex-wrap gap-3">
           {MEMBER.map((s) => <Swatch key={s.name} name={s.name}><Cell cell={s.cell} view="member" px={44.75} selected={s.selected} struck={s.struck} /></Swatch>)}
+        </div>
+      </section>
+      {/* Yours, paid: no tag at all (Enamel §4a ruling). The face is your colour and the ring says it is yours. Light and dark, one and two digits. */}
+      <section className="-mx-4 space-y-3 px-4 py-4 sm:-mx-6 sm:px-6" style={WALL} data-testid="yours-paid">
+        <h2 className="text-headline font-semibold">Yours, paid: no tag, the ring says it</h2>
+        <div className="flex flex-wrap gap-3">
+          {([[YOU, 9], [YOU, 28], [THEM[0], 3], [THEM[5], 40]] as const).map(([flight, n]) => (
+            <Swatch key={n} name={`${flight.colour} ${n}`}><Cell cell={cell(n, { state: "paid", mine: true, flight })} view="member" px={44.75} /></Swatch>
+          ))}
+          <span className="block w-14"><Cell cell={cell(28, { state: "paid", mine: true, flight: THEM[0] })} view="member" /></span>
         </div>
       </section>
       <section className="-mx-4 space-y-3 px-4 py-4 sm:-mx-6 sm:px-6" style={WALL} data-testid="states-kit">
