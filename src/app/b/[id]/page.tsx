@@ -138,11 +138,11 @@ export default async function BreakPage({ params, searchParams }: Props) {
           {/* A draft renders no claim bar, so its pill stays in the head; every other status has it in the bar. */}
           {status === "draft" && <span className="rounded-full bg-[var(--board-cream)]"><StatusPill status="draft" /></span>}
           {page.host.handle ? (
-            <Link href={`/h/${page.host.handle}`} data-testid="host-line" className="inline-flex items-center gap-1.5 text-[var(--board-text-3)] hover:underline hover:underline-offset-4">
+            <Link href={`/h/${page.host.handle}`} data-testid="host-line" data-host-line className="inline-flex items-center gap-1.5 text-[var(--board-text-3)] hover:underline hover:underline-offset-4">
               <Crest kit={grid.kit} size={20} />{hostedByText(hostRef, trustText(trust))}
             </Link>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-[var(--board-text-3)]"><Crest kit={grid.kit} size={20} />{hostedByText(hostRef, trustText(trust))}</span>
+            <span data-host-line className="inline-flex items-center gap-1.5 text-[var(--board-text-3)]"><Crest kit={grid.kit} size={20} />{hostedByText(hostRef, trustText(trust))}</span>
           )}
         </p>
       </section>
@@ -179,7 +179,7 @@ export default async function BreakPage({ params, searchParams }: Props) {
         payWithin={status === "open" ? payWithinText(b.paymentWindowHours) : null}
         legendFlight={legendFlight}
         lead={pp?.lead ?? null}
-        share={share && <CopyButton value={share} label="Share" copiedLabel="Copied" testId="share" />}
+        share={share && <CopyButton value={share} label="Share" copiedLabel="Copied" testId="share" cue="tick" />}
         underBoard={
           <>
             {/* Plain text in this plan; it becomes the Show mine toggle in the game-structure plan (recorded ruling 1). */}

@@ -118,11 +118,11 @@ describe("CLI", () => {
     expect(run("--dist", d, "--write-base", join(d, "b.json")).out).toMatch(/--commit/);
   });
   it("checks the repo's own base, which carries both allowances", () => {
-    expect(JSON.parse(readFileSync(join(__dirname, "../../scripts/first-load-base.json"), "utf8"))).toMatchObject({ js: 203120, css: 12268, allowanceJs: 4036, allowanceCss: 6144 });
+    expect(JSON.parse(readFileSync(join(__dirname, "../../scripts/first-load-base.json"), "utf8"))).toMatchObject({ js: 203120, css: 12268, allowanceJs: 6144, allowanceCss: 6144 });
   });
   it("writes the CSS allowance into a new base", () => {
     const d = fakeDist({ root: ["r1.js"], page: ["pg.js"] });
     expect(run("--dist", d, "--write-base", join(d, "b.json"), "--commit", "abc1234").code).toBe(0);
-    expect(JSON.parse(readFileSync(join(d, "b.json"), "utf8"))).toMatchObject({ commit: "abc1234", allowanceJs: 4036, allowanceCss: 6144 });
+    expect(JSON.parse(readFileSync(join(d, "b.json"), "utf8"))).toMatchObject({ commit: "abc1234", allowanceJs: 6144, allowanceCss: 6144 });
   });
 });

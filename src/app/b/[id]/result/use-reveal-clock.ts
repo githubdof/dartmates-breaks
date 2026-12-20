@@ -7,7 +7,7 @@ import type { RevealPlan } from "./reveal-plan";
  * the timers and returns their cancel as its cleanup, so a re-run of the effect (Strict Mode, Fast Refresh) restarts
  * the run and a real unmount stops it. `play` starts a run from house lights down; `skip` ends it at the final state.
  */
-export function useRevealClock(plan: RevealPlan, handlers: Omit<RevealHandlers, "onTime">) {
+export function useRevealClock(plan: RevealPlan, handlers: Omit<RevealHandlers, "onTime"> & { /** A run starts, or starts again, from house lights down. */ onStart?: () => void }) {
   const [t, setT] = useState<number>(ENDED.t);
   // 0: no run. Each play takes the next number, so Replay restarts the effect even from a finished run.
   const [run, setRun] = useState(0);
@@ -19,7 +19,8 @@ export function useRevealClock(plan: RevealPlan, handlers: Omit<RevealHandlers, 
   useEffect(() => {
     if (run === 0) return;
     const stop = startReveal(plan, {
-      onTime: setT,
+      // startReveal reports time 0 once, as each run (or re-run of this effect) begins.
+      onTime: (at) => { setT(at); if (at === 0) h.current.onStart?.(); },
       onStep: (s) => h.current.onStep(s),
       onEnd: () => { setT(ENDED.t); setRun(ENDED.run); h.current.onEnd(); },
       onStop: () => h.current.onStop(),

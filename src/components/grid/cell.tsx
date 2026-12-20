@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { FLIGHT_COLOURS } from "@/domain/flights";
 import { initialsOf } from "@/domain/initials";
 import { cellLabel, type CellData } from "./cell-label";
@@ -24,7 +24,10 @@ type Props = {
   label?: string;
   testId?: string;
   tabIndex?: number;
-  onPress?: (n: number) => void;
+  /** The tap, with its own event: the caller answers it through feel(cue, e) (Enamel §6.2). */
+  onPress?: (n: number, e: MouseEvent<HTMLButtonElement>) => void;
+  /** The viewer just selected this cell by a tap: its brackets pop once. Never set for a restored selection. */
+  pop?: boolean;
   /** The moment this render plays (Task 11a): only cellMoments sets it, so nothing animates on mount. */
   moment?: CellMoment;
   /** This cell's place in its moment's stagger (`--i`). */
@@ -58,7 +61,7 @@ function sizeVars(size: CellSize, px: number | undefined, c: CellData): CSSVars 
 }
 
 /** One board cell (Mosaic §5). Shape carries state; the face only adds hue. Styles: the board cell block in globals.css. */
-export function Cell({ cell, view = "member", size = "md", px, selected = false, struck: struckAsked = false, disabled = false, label, testId, tabIndex, onPress, moment, order, from, ghost = false }: Props) {
+export function Cell({ cell, view = "member", size = "md", px, selected = false, struck: struckAsked = false, disabled = false, label, testId, tabIndex, onPress, pop, moment, order, from, ghost = false }: Props) {
   const won = !!cell.place;
   // The strike marks a line someone else holds (§7 Line sniped): never an open cell, even while the claim's answer
   // has named it taken before the refreshed board shows it so. Otherwise it would draw, vanish and draw again.
@@ -90,7 +93,7 @@ export function Cell({ cell, view = "member", size = "md", px, selected = false,
       {/* An optimistic mark has no ring yet: the ring appears at landing (the drop), so it never shows, hides and shows again. */}
       {cell.mine && !won && marks && !cell.optimistic && <span className="bc-ring" data-ring={darkFace ? "cream-out" : "ink-out"} data-mark="ring" />}
       {cell.overdue && marks && <span className="bc-overdue" data-mark="overdue-edge" />}
-      {selected && <span className="bc-brackets" data-mark="brackets"><i /><i /><i /><i /></span>}
+      {selected && <span className="bc-brackets" data-mark="brackets" data-pop={pop || undefined}><i /><i /><i /><i /></span>}
       {/* Weight 600 in every state, selected included: 700 is not loaded. */}
       {size === "md" && (
         <span className={numClass} data-ink={numInk}>
@@ -150,7 +153,7 @@ export function Cell({ cell, view = "member", size = "md", px, selected = false,
       aria-pressed={cell.state === "open" ? selected : undefined}
       aria-disabled={disabled || undefined}
       tabIndex={tabIndex}
-      onClick={() => onPress(cell.number)}
+      onClick={(e) => onPress(cell.number, e)}
       style={style}
       className={`${base} touch-manipulation ${disabled ? "cursor-default" : "cursor-pointer"}`}
     >

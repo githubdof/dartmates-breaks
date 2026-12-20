@@ -35,9 +35,11 @@ type Props = {
   commitment: string | null;
   /** How many random lines may replace taken ones (0 hides the offer). */
   retryMax: number;
-  onRetry: (count: number) => void;
+  onRetry: (count: number, e: React.MouseEvent<HTMLButtonElement>) => void;
   /** `done` runs only once the server accepted it. */
   onSent: (done: () => void) => void;
+  /** The tap on "I've sent it" itself, before the server is asked: the break page answers it through feel (Enamel §6.2). */
+  onSentTap?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** The lines just given back, once the server accepted it. */
   onGaveBack: (numbers: number[]) => void;
   /** Before the give-back action is called: the island records the lines, so the refresh says "You gave back …" in either render order. */
@@ -141,7 +143,7 @@ export function PaySheet(p: Props) {
               </p>
             )}
             {retryCount > 0 && (
-              <Button variant="text" onClick={() => p.onRetry(retryCount)} disabled={p.pending}>{retryRandomLabel(retryCount)}</Button>
+              <Button variant="text" onClick={(e) => p.onRetry(retryCount, e)} disabled={p.pending}>{retryRandomLabel(retryCount)}</Button>
             )}
             {p.error?.for === "retry" && <p role="alert" className="text-small text-red" data-testid="pay-error">{p.error.text}</p>}
           </div>
@@ -179,7 +181,7 @@ export function PaySheet(p: Props) {
               </p>
             )}
             <div className="space-y-2">
-              <Button full onClick={markSent} disabled={p.pending} data-testid="pay-sent">I&apos;ve sent it</Button>
+              <Button full onClick={(e) => { p.onSentTap?.(e); markSent(); }} disabled={p.pending} data-testid="pay-sent">I&apos;ve sent it</Button>
               {showHint && <p className="text-small text-ink-2">{SENT_HINT}</p>}
               {/* The pay window, then the absolute deadline under it (Mosaic §8 claim sheet). */}
               {p.payWithin && !p.owe.late && <p className="text-small" data-testid="pay-within">{p.payWithin}</p>}

@@ -86,6 +86,7 @@ describe("Mosaic board tokens (Mosaic spec §4)", () => {
       "dur-release": "200ms", "dur-strike": "200ms", "dur-banner": "180ms", "dur-lights": "300ms", "dur-beat": "300ms",
       "dur-beat-top": "800ms", "dur-throw": "260ms", "dur-throw-settle": "140ms", "dur-shake": "120ms", "dur-gap": "550ms",
       "dur-lamp": "600ms", "dur-reduced": "150ms", "stagger-own": "50ms", "stagger-others": "30ms",
+      "dur-fly": "180ms", "dur-pop": "120ms", "dur-glaze": "480ms", "dur-ring": "320ms", "dur-kick": "140ms", "dur-sheet": "200ms", "dur-lamp-hit": "120ms",
       "ease-in": "cubic-bezier(.55,0,1,.45)", "ease-out": "cubic-bezier(.2,.7,.3,1)", "ease-over": "cubic-bezier(.3,1.5,.5,1)", "ease-inout": "ease-in-out",
     };
     for (const [name, value] of Object.entries(MOTION)) expect(raw(name), name).toBe(value);

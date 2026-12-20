@@ -34,7 +34,9 @@ type Props = {
   disabledOpen?: boolean;
   /** Straight fill or not open: open cells cannot be selected. */
   readOnly?: boolean;
-  onPress?: (n: number) => void;
+  onPress?: (n: number, e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** The cell the viewer just selected by a tap (its brackets pop once); null after a deselect and for a restored selection. */
+  popped?: number | null;
   onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
   /** The roving tab stop, owned by the caller (arrow keys). Falls back to the first selected, then the first open cell. */
   focusNumber?: number | null;
@@ -49,7 +51,7 @@ type Props = {
  * box-shadow spread into the page gutter (globals.css .board-frame), so the grid keeps its full width. Bonus lines sit
  * on their own wired row below the frame (recorded ruling 18).
  */
-export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT, heat = null, selected, struck, disabledOpen = false, readOnly = false, onPress, onKeyDown, focusNumber: rovingNumber = null, moments, from }: Props) {
+export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT, heat = null, selected, struck, disabledOpen = false, readOnly = false, onPress, popped, onKeyDown, focusNumber: rovingNumber = null, moments, from }: Props) {
   const tier = gridTier(lineCount);
   const numbered = cells.filter((c) => !c.bonus);
   const bonus = cells.filter((c) => c.bonus);
@@ -75,6 +77,7 @@ export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT,
         from={from?.get(c.number)}
         disabled={disabled}
         onPress={onPress}
+        pop={c.number === popped}
         testId={onPress ? `cell-${c.number}` : undefined}
         tabIndex={onPress ? (c.number === focusNumber ? 0 : -1) : undefined}
       />

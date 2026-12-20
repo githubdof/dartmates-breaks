@@ -92,6 +92,8 @@ today's bright paper with no new motion beyond the count's text swap.
 
 ## 3. Rules the design carries
 
+> Superseded by Enamel (2026-12-09), phase 2: sound, vibration and confetti are allowed on `/b/{id}` and its result page, only through `feel()` and under its gates (sound off until asked for; vibration only for the viewer's own gesture; confetti twice only, for a full board and a completed draw). "Nothing travels across the cells" is replaced by a fixed list of pieces that may: one claim dart, one paid check mark, the reveal's dart with two ghosts, one impact ring, the glaze pass, confetti. Nothing cycles or highlights numbers in sequence, and a random claim is never staged (`2026-12-09-game-feel-design.md` §3 L1 to L4 and K4, §4).
+
 - **Play borrows from darts as a sport**: the board, the flight, the throw, the caller, the checkout
   countdown, league records. **Nothing comes from games of chance**: no wheels, reels, flips, scratches,
   near misses, confetti, sound, vibration, flashing, odds, "1 in N", gold, levels, streaks, win totals, "You
@@ -503,6 +505,8 @@ This section replaces the first design's §3 Motion in full. Carried over from i
 draw**. Durations and easings are the §4 tokens. Caps count cells animating at once; cells past a cap set
 still.
 
+> Superseded by Enamel (2026-12-09), phase 2: in "Claim commits (yours)" the 160 ms drop and its 50 ms stagger are replaced. For lines the viewer chose, one dart flies from the Claim button to the lowest-numbered line over `--dur-fly` and cell i then sets at 180 + 50 × i ms with the shipped squash and glint; a random claim sets every cell at once with no flight. Sheets and toasts rise 8 px over `--dur-sheet`; a full board gets one glaze pass. The rest of this table stands, and `2026-12-09-game-feel-design.md` §6.2 adds to it row for row.
+
 | Moment | What changes on screen | Duration and easing | Stagger and cap | Reduced motion | Announced (polite) |
 |---|---|---|---|---|---|
 | Select (tap, before claim) | The cell dips under the thumb; the brackets appear at once; the bar total updates at once. | `scale(.94)` over `--dur-press` `--ease-out` on pointerdown; back over `--dur-unpress` `--ease-over`. | One cell. | No scale. | The bar's region: "3 lines selected, $15". |
@@ -539,6 +543,8 @@ Caller copy (complete; nothing else is shown in the banner, and banners show one
 
 The same lines for every viewer. Never "You", never the prize or its value.
 
+> Superseded by Enamel (2026-12-09), phase 2: in the list below, "anything that travels across the cells" and "confetti, sound, vibration, flashing or strobing" are replaced by the never list in `2026-12-09-game-feel-design.md` §9. Still never: flashing or strobing (one lamp pulse per landing, at most three per reveal, more than a second apart), a bigger show for any place, anything staged for a number the server chose. Every other entry stands.
+
 Never (acceptance criteria, each with a test or a review check): cycle, flicker or highlight candidate
 numbers, including for Pick for me, Claim 1 random and Take the last 3 (a random pick just lands); a dart
 that wanders, curves, wobbles, lands beside a line or bounces out; any copy or motion that changes with the
@@ -560,6 +566,8 @@ the in-app browser never flashes white.
 ## 8. Screens
 
 > Superseded by Enamel (2026-12-09), phase 1: `/b/{id}` and `/b/{id}/result` no longer share `--board-wall`; each takes the host's felt (petrol, blue or plum) as its background and `theme-color` (`2026-12-09-game-feel-design.md` §5.5). The other wall routes are unchanged.
+
+> Superseded by Enamel (2026-12-09), phase 2: "sheets … no new motion" no longer holds. Every sheet and toast rises 8 px over `--dur-sheet` (a sheet still closes at once); the result page gains a sound plate beside Replay, with Share in the same row, and Replay reads "Replay"; every route gains the header's speaker button and the footer's "Sound and vibration" link. `/host` and the ledger keep their layout and load no fx layer and no confetti (`2026-12-09-game-feel-design.md` §5.6, §6.2, §7).
 
 Wall routes, each with the `--board-wall` page background on `html` and `body` (so overscroll never shows
 paper) and `theme-color` set to the `--board-wall` value through a route `viewport` export: `/b/{id}`,
@@ -621,6 +629,8 @@ the `--paper` value as `theme-color` (`/host`, `/me`, `/account`, `/host/new`, s
 
 ## 9. Game structure (records, not rewards)
 
+> Superseded by Enamel (2026-12-09), phase 2: the ledger named below gains one thing, the answer to the host's own Paid tap: one `tick` and one 10 ms buzz, called first in the click handler and never awaited, with the row changing when the action answers, as shipped. Nothing celebrates on a host surface. The structure itself (the records below) is not changed by phase 2 (`2026-12-09-game-feel-design.md` §3 K8, §6.2).
+
 - The checkout count "12 to go" in the bar, the feed card, the link-preview caption and anywhere else a count
   appears. "19 of 50 left" is retired.
 - The host record on `/h/{handle}` and the ledger header: "41 breaks run since Mar 2026. 40 draws verified."
@@ -680,6 +690,8 @@ rule; applied to the local, `breaks_test` and `breaks_e2e` databases):
 - Account deletion (platform §12 runbook): anonymisation keeps the flight columns; they are not personal data.
 
 ## 11. Accessibility and performance floor
+
+> Superseded by Enamel (2026-12-09), phase 2: "no canvas, particles, … audio, vibration" is replaced by one lazy confetti canvas, one lazy fx layer and lazy synthesised voices (no audio asset), all outside first-load JS; still no blur and no animation library. The first-load JS allowance on `/b/[id]` is the base plus 6,144 B, checked by `pnpm budget`, which also forbids the four lazy markers in the first load (`2026-12-09-game-feel-design.md` §10, §11).
 
 - WCAG 2.1 AA; axe clean on the member view, the kit view, the result page, `/account` and the host's break
   view with an overdue line. Flight contrast is asserted in `flights.test.ts`, because axe marks text over

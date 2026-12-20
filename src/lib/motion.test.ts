@@ -13,6 +13,7 @@ describe("motion tokens (Mosaic §4, the complete set)", () => {
       press: 70, unpress: 120, drop: 160, squash: 80, settle: 120, glint: 220, others: 120, sent: 180, set: 140, seat: 100,
       release: 200, strike: 200, banner: 180, lights: 300, beat: 300, beatTop: 800, throw: 260, throwSettle: 140,
       shake: 120, gap: 550, lamp: 600, reduced: 150, staggerOwn: 50, staggerOthers: 30,
+      fly: 180, pop: 120, glaze: 480, ring: 320, kick: 140, sheet: 200, lampHit: 120,
     });
     expect(EASE).toEqual({ in: "cubic-bezier(.55,0,1,.45)", out: "cubic-bezier(.2,.7,.3,1)", over: "cubic-bezier(.3,1.5,.5,1)", inout: "ease-in-out" });
   });

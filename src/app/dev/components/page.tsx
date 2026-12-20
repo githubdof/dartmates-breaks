@@ -138,6 +138,19 @@ export default function ComponentsPage() {
       <section className="flex items-center gap-3">
         <MiniCells cells={MEMBER.slice(3, 9).map((s) => s.cell)} />
       </section>
+      <section className="space-y-2" data-testid="feel-icons">
+        <h2 className="text-headline font-semibold">Sound on, sound off, vibration (the last awaits approval)</h2>
+        <div className="flex items-center gap-4">
+          {["icon-sound", "icon-sound-off", "icon-vibration"].map((id) => (
+            <span key={id} className="inline-flex items-center gap-2 text-small">
+              <svg aria-hidden width="24" height="24"><use href={`#${id}`} /></svg>{id}
+            </span>
+          ))}
+        </div>
+        <div className="-mx-4 flex items-center gap-4 px-4 py-2 text-board-text sm:-mx-6 sm:px-6" style={WALL}>
+          {["icon-sound", "icon-sound-off", "icon-vibration"].map((id) => <svg key={id} aria-hidden width="24" height="24"><use href={`#${id}`} /></svg>)}
+        </div>
+      </section>
       <section className="space-y-2">
         <FillBar total={50} paid={19} taken={12} />
         <div className="flex flex-wrap gap-2">{["draft", "open", "filled", "drawing", "drawn", "cancelled"].map((s) => <StatusPill key={s} status={s} />)}</div>

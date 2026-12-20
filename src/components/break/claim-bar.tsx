@@ -3,6 +3,7 @@ import { Button, ButtonLink } from "@/components/button";
 import { StatusPill } from "@/components/status-pill";
 import { Stepper } from "@/components/stepper";
 import { StickyBar } from "@/components/sticky-bar";
+import { feel } from "@/lib/feel";
 import { barShown, lastLabel, stepLabel, type Bar } from "./claim-bar-state";
 
 type Props = {
@@ -16,12 +17,13 @@ type Props = {
   pending: boolean;
   count: number;
   onCount: (n: number) => void;
-  onClaim: () => void;
+  /** The three claim taps hand over their own event: the island answers it through feel (Enamel §6.2). */
+  onClaim: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** Sign-in link carrying the selection in ?pick= (also used by the idle bar's "Sign in to claim"). */
   signInHref: string;
-  onStep: () => void;
-  onLast: () => void;
-  onSent: () => void;
+  onStep: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onLast: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onSent: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** When set, the owed amount is a button that reopens the pay sheet. */
   onOweTap?: () => void;
   resultHref: string;
@@ -91,7 +93,7 @@ export function ClaimBar({ bar, status, toGo, pill = true, pending, count, onCou
               <div className="flex items-end gap-2">
                 <div className="flex flex-col">
                   <span className="text-micro font-medium text-ink-2">{bar.stepper.action === "next" ? "How many" : "Pick for me"}</span>
-                  <Stepper label="Number of lines" value={count} min={1} max={bar.stepper.max} onChange={onCount} />
+                  <Stepper label="Number of lines" value={count} min={1} max={bar.stepper.max} onChange={onCount} onTap={(e) => feel("tick", e)} />
                 </div>
                 <Button variant="secondary" onClick={onStep} disabled={pending} data-testid="claim-step">{stepLabel(bar.stepper.action, count)}</Button>
               </div>

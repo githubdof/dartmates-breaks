@@ -19,6 +19,13 @@ import { GridPreview } from "./grid-preview";
 import { LAMP_POSITION, lampLayer } from "./lamp";
 import { Crest } from "@/components/crest";
 import { boardGeometry, columnsFor, GRID_COLS } from "./layout";
+import { AppHeader } from "@/components/shell/app-header";
+import { SoundButton } from "@/components/shell/sound-button";
+import { Footer } from "@/components/shell/footer";
+import FeelSheet from "@/components/shell/feel-sheet";
+import { Sheet } from "@/components/sheet";
+import { Toast } from "@/components/toast";
+import { Reveal } from "@/app/b/[id]/result/reveal";
 
 const noop = () => {};
 const html = (el: ReactElement) => renderToStaticMarkup(el);
@@ -79,7 +86,7 @@ describe("FlightSprite: the one drawn dart, and no flight shape (Enamel §4a)", 
   it("holds a single #dart symbol whose flight takes the current colour", () => {
     const h = html(createElement(FlightSprite));
     expect(h).toContain('aria-hidden="true"');
-    expect(h.match(/<symbol /g)).toHaveLength(1);
+    expect(h.match(/<symbol id="dart"/g)).toHaveLength(1); // the sprite also holds the three sound and vibration icons (Enamel phase 2)
     expect(h).toContain('id="dart"');
     expect(h).toContain('fill="currentColor"');
     expect(h).not.toContain('id="flight-');
@@ -530,5 +537,169 @@ describe("Crest: the host's two enamels as a round pin, halves, decorative (Enam
     expect(crest(20)).not.toContain("var(--gloss)");
     expect(crest(32)).toContain("var(--gloss)");
     expect(crest(64)).toContain("var(--gloss)");
+  });
+});
+
+describe("the speaker button and its icons (Enamel §5.5, §7)", () => {
+  it("draws three icon symbols in a 24 px box, in the current colour", () => {
+    const h = html(createElement(FlightSprite));
+    for (const id of ["icon-sound", "icon-sound-off", "icon-vibration"]) expect(h).toMatch(new RegExp(`<symbol id="${id}" viewBox="0 0 24 24">`));
+    expect(h).toContain('id="dart"');
+    expect(h.match(/<symbol /g)).toHaveLength(4);
+    expect(h).not.toMatch(/(?:fill|stroke)="#/); // every icon is drawn in the current colour
+  });
+  it("renders off on the server: a 44 px toggle named Sound, the slashed shape, no word of state in its name", () => {
+    const h = html(createElement(SoundButton));
+    expect(h).toContain('data-testid="sound-toggle"');
+    expect(h).toContain('aria-pressed="false"');
+    expect(h).toContain('aria-label="Sound"');
+    expect(h).toContain('href="#icon-sound-off"');
+    expect(h).toMatch(/class="[^"]*\bsize-11\b/);
+    expect(h).toMatch(/<span role="status" class="sr-only"><\/span>/); // nothing is announced until the viewer changes it
+  });
+  it("sits in the header on every route, before the account link or Sign in", () => {
+    for (const viewer of [null, { handle: "liz", displayName: null, role: "member" as const }]) {
+      const h = html(createElement(AppHeader, { viewer }));
+      expect(h.indexOf('data-testid="sound-toggle"')).toBeGreaterThan(h.indexOf(">Breaks<"));
+      expect(h.indexOf('data-testid="sound-toggle"')).toBeLessThan(h.search(/data-testid="account-link"|Sign in/));
+    }
+  });
+});
+
+describe("the Sound and vibration sheet (Enamel §7)", () => {
+  it("is linked from the footer of every page, as a 44 px button, and renders no sheet until asked", () => {
+    const h = html(createElement(Footer));
+    expect(h).toMatch(/<button[^>]*data-testid="feel-link"[^>]*>Sound and vibration<\/button>/);
+    expect(h).toMatch(/data-testid="feel-link"[^>]*class="[^"]*\bmin-h-11\b/);
+    expect(h).not.toContain("<dialog");
+    expect(h.indexOf("feel-link")).toBeGreaterThan(h.indexOf("How draws work"));
+  });
+  it("holds two 44 px switches with their notes; the sound switch follows the setting", () => {
+    const h = html(createElement(FeelSheet, { open: true, onClose: () => {} }));
+    expect(h).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="false"[^>]*data-testid="feel-sound"/);
+    expect(h).toMatch(/data-testid="feel-sound"[^>]*aria-label="Sound"/);
+    expect(h).toContain("Thuds, chalk and the crowd. Off until you turn it on.");
+    expect(h).toContain("data-feel-sheet");
+    expect(h).toContain(">Sound and vibration</h2>");
+    expect(rule(".switch")).toMatch(/height: 44px/);
+    expect(rule(".switch > span")).toMatch(/width: 44px; height: 28px/);
+    // On is the knob moved across and the track filled: a shape, not a colour alone.
+    expect(css).toMatch(/\.switch\[aria-checked="true"\] > span::after \{[^}]*translate: 16px 0/);
+  });
+  it("shows no vibration switch where the browser cannot vibrate (the server, iOS)", () => {
+    expect(html(createElement(FeelSheet, { open: true, onClose: () => {} }))).not.toContain('data-testid="feel-haptics"');
+  });
+});
+
+const buttonOf = (h: string, n: number) => h.split("<button").find((b) => b.includes(`data-cell="${n}"`)) ?? "";
+
+describe("select (Enamel §6.2)", () => {
+  it("marks only the popped cell's brackets, and only when it is selected", () => {
+    const cells = [cell(1), cell(2), cell(3)];
+    const h = html(createElement(Grid, { cells, lineCount: 3, label: "L", kit: DEFAULT_KIT, onPress: noop, selected: new Set([1, 2]), popped: 2 }));
+    expect(buttonOf(h, 2)).toMatch(/class="bc-brackets"[^>]*data-pop="true"/);
+    expect(buttonOf(h, 1)).toContain('data-mark="brackets"'); expect(buttonOf(h, 1)).not.toContain("data-pop");
+    expect(buttonOf(h, 3)).not.toContain("data-pop");
+    // Popped but not selected (the tap that deselects): no brackets, so nothing to pop.
+    const off = html(createElement(Grid, { cells, lineCount: 3, label: "L", kit: DEFAULT_KIT, onPress: noop, selected: new Set([1]), popped: 2 }));
+    expect(off).not.toContain("data-pop");
+  });
+  it("a selection that was not tapped (restored from ?pick=) never pops", () => {
+    const h = html(createElement(Grid, { cells: [cell(1)], lineCount: 1, label: "L", kit: DEFAULT_KIT, onPress: noop, selected: new Set([1]) }));
+    expect(h).not.toContain("data-pop");
+  });
+  it("pops in CSS only where data-pop is set", () => {
+    expect(css).toMatch(/\.bc-brackets\[data-pop\] \{ animation: pop var\(--dur-pop\) var\(--ease-over\); \}/);
+    expect(css).not.toMatch(/\.bc-brackets \{[^}]*animation/);
+  });
+  it("hands the tap's own event to the handler, once per press", () => {
+    const src = readFileSync(fileURLToPath(new URL("./cell.tsx", import.meta.url)), "utf8");
+    expect(src).toContain("onClick={(e) => onPress(cell.number, e)}");
+  });
+});
+
+describe("lines ticked paid (Enamel §6.2)", () => {
+  it("pops one cell, 1.08, as the check mark arrives: the viewer's first paid cell in line order, whatever the count (P5)", () => {
+    expect(css).toMatch(/\.board-frame > :nth-child\(1 of \[data-moment="paid"\]\[data-mine\]\) \{ --pop: 1\.08; animation: pop var\(--dur-pop\) var\(--ease-over\) var\(--dur-fly\); \}/);
+  });
+  it("marks the Hosted by line as where the check mark leaves from, with or without a host handle", () => {
+    const src = readFileSync(fileURLToPath(new URL("../../app/b/[id]/page.tsx", import.meta.url)), "utf8");
+    expect(src.match(/data-host-line/g)).toHaveLength(2);
+    expect(src).toMatch(/<Link href=\{`\/h\/\$\{page\.host\.handle\}`\} data-testid="host-line" data-host-line /);
+    expect(src).toMatch(/<span data-host-line className="inline-flex items-center gap-1\.5 text-\[var\(--board-text-3\)\]">/);
+  });
+  it("answers I've sent it with one cue at the tap, on the bar and in the pay sheet, before the server is asked", () => {
+    const island = readFileSync(fileURLToPath(new URL("../break/break-interactive.tsx", import.meta.url)), "utf8");
+    expect(island).toContain('onSent={(e) => { feel("sent", e); pay.markSent(); }}');
+    expect(island).toContain('onSentTap={(e) => feel("sent", e)}');
+    expect(island.match(/feel\("sent"/g)).toHaveLength(2);
+    const sheet = readFileSync(fileURLToPath(new URL("../break/pay-sheet.tsx", import.meta.url)), "utf8");
+    expect(sheet).toContain('onClick={(e) => { p.onSentTap?.(e); markSent(); }}');
+    // /me is not a phase 2 screen: it passes no tap handler, so its sheet makes no cue.
+    expect(readFileSync(fileURLToPath(new URL("../me/my-break-card.tsx", import.meta.url)), "utf8")).not.toMatch(/onSentTap|\bfeel\(/);
+  });
+});
+
+describe("sheets and toasts rise (Enamel §6.2)", () => {
+  it("gives sheets and toasts their rise through one class each, and leaves the photo viewer alone", () => {
+    expect(html(createElement(Sheet, { open: false, onClose: noop, title: "T" } as ComponentProps<typeof Sheet>, null))).toMatch(/<dialog[^>]*class="sheet /);
+    expect(html(createElement(Toast, { message: "Copied" }))).toMatch(/class="toast /);
+    expect(css).toMatch(/dialog\.sheet\[open\], \.toast \{ animation: rise var\(--dur-sheet\) var\(--ease-out\); \}/);
+    expect(css).not.toMatch(/(^|[\s,])dialog(\[open\])? \{[^}]*animation/m);
+  });
+  it("fades a sheet in behind a veil, never by its own opacity: its words are at full contrast from the first frame (axe)", () => {
+    // Opacity on the dialog dims every word in it for 200 ms, and an axe run that lands there reports contrast. The
+    // sheet itself only moves; a veil in the sheet's own colour, which takes no pointer, fades off its contents.
+    expect(css).toMatch(/dialog\.sheet\[open\] \{ opacity: 1 !important; \}/);
+    expect(css).toMatch(/\.sheet-veil \{ position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: inherit; pointer-events: none; opacity: 0; \}/);
+    expect(css).toMatch(/dialog\.sheet\[open\] > \.sheet-veil \{ animation: fadeout var\(--dur-sheet\) var\(--ease-out\); \}/);
+    expect(html(createElement(Sheet, { open: false, onClose: noop, title: "T" } as ComponentProps<typeof Sheet>, null))).toMatch(/<dialog[^>]*><i aria-hidden="true" class="sheet-veil"><\/i>/);
+  });
+  it("closes a sheet at once, as shipped: no transition holds a closed dialog on screen", () => {
+    expect(css).not.toMatch(/dialog\.sheet[^{]*\{[^}]*transition/);
+    expect(css).not.toMatch(/allow-discrete/);
+  });
+});
+
+describe("the board fills and the draw starts (Enamel §6.2)", () => {
+  it("lays the glaze in one pass, only where the page asks for a celebration", () => {
+    // An even crossing, a beat after the celebration begins: eased out and started at once, most of the travel was over
+    // in the page's first frames and the pass was missed. Until the beat is up the band waits off the board's edge.
+    expect(css).toContain("[data-celebrate] .board-glaze i { animation: glaze var(--dur-glaze) linear var(--dur-beat) both; }");
+    expect(css).not.toMatch(/^\s*\.board-glaze i \{[^}]*animation/m);
+    expect(/@keyframes glaze \{([^@]*)\}/.exec(css)?.[1]).toMatch(/^\s*from\s*\{\s*translate:[^;}]*;\s*\}\s*$/); // moves the band; no opacity, no cell
+  });
+  it("answers a full board with one cheer and one call into the fx layer, and a started draw with one step: no event, so no vibration (L2)", () => {
+    const island = readFileSync(fileURLToPath(new URL("../break/break-interactive.tsx", import.meta.url)), "utf8");
+    expect(island.match(/feel\("cheer"\)/g)).toHaveLength(1);
+    expect(island.match(/feel\("step"\)/g)).toHaveLength(1);
+    expect(island.match(/\.filled\(/g)).toHaveLength(1);
+    expect(island).toContain("if (play) void fx.ready().then((f) => f?.filled(gridWrap.current));");
+    // Everything another person, the server or a timer did is a cue with no event (the scan in feel-rules.test.ts
+    // already allows a second argument only as `e` or `tap.current`; these never have one at all).
+    for (const cue of ["cheer", "step", "ting", "thud", "whoosh"]) expect(island, cue).not.toMatch(new RegExp(`feel\\("${cue}",`));
+    // The celebration knows the board and nothing else: no cell, no person, no place reaches it (K10).
+    expect(island).not.toMatch(/data-celebrate|startConfetti|celebrate\(/);
+  });
+});
+
+describe("the reveal's landing is one size (K3)", () => {
+  it("squashes and shakes every place alike", () => {
+    expect(css).toContain("[data-impact] { --squash-to: 0.92; --shake: 2px; }");
+    expect(css).not.toMatch(/\[data-impact="[123]"\]/);
+    const src = readFileSync(fileURLToPath(new URL("../../app/b/[id]/result/reveal.tsx", import.meta.url)), "utf8");
+    expect(src).toContain('target.dataset.impact = "";'); // the attribute says a cell was hit, never for which place
+    expect(src).not.toMatch(/dataset\.impact = (?!"";)/);
+  });
+  it("renders Replay's row with the sound plate, and the stage around the board", () => {
+    const resultCells = [1, 2, 3, 4].map((n) => ({ ...cell(n, { state: "paid" }), place: n === 3 ? (1 as const) : n === 1 ? (2 as const) : null }));
+    const h = html(createElement(Reveal, { breakId: "b", lineCount: 4, cells: resultCells, kit: DEFAULT_KIT, heat: 4, order: [3, 1, 4, 2], places: [1, 2], handleOf: { 1: "a", 2: "b", 3: "c", 4: "d" }, hostName: "Jim", view: "kit", headline: null, after: null, share: createElement("span", { "data-testid": "share" }) }));
+    expect(h).toMatch(/data-stage[^>]*>[\s\S]*data-testid="board-frame"/);
+    expect(h.indexOf('data-testid="sound-plate"')).toBeLessThan(h.indexOf('data-testid="share"'));
+    expect(h).toContain(">Turn sound on<");
+    // The stage is the board's own box, so the lamp pulse sits where the lamp does; and it holds the board alone.
+    expect(h).toMatch(/<div data-stage="" class="relative w-full max-w-\[256px\]">/);
+    // Two ghosts and the dart, all out of sight and out of the accessibility tree until a throw.
+    expect(h.match(/<svg aria-hidden="true" viewBox="0 0 56 14"[^>]*style="opacity:0;/g)).toHaveLength(3);
   });
 });

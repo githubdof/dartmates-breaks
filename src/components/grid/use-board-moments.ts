@@ -15,6 +15,8 @@ type Shown = {
   played: ReadonlyMap<number, CellMoment>;
   /** The member-view board shown while the viewer's own last lines drain, else null. */
   held: HeldBoard | null;
+  /** The run in play landed lines the viewer chose (MomentState.staged). */
+  staged: boolean;
 };
 
 /**
@@ -30,7 +32,7 @@ type Shown = {
  * Under reduced motion there is no hold: the kit view shows at once.
  */
 export function useBoardMoments(next: BoardSnap, claim: PendingClaim | null): Shown {
-  const [state, setState] = useState<MomentState>(() => ({ snap: next, moments: NONE, from: NO_GHOSTS, landed: [], played: NONE, held: null }));
+  const [state, setState] = useState<MomentState>(() => ({ snap: next, moments: NONE, from: NO_GHOSTS, landed: [], played: NONE, held: null, staged: false }));
   const current = stepMoments(state, next, claim);
   if (current !== state) setState(current); // adjusting state while rendering: React re-renders before it commits, so no stale frame
   const shown = current.moments;
@@ -47,5 +49,5 @@ export function useBoardMoments(next: BoardSnap, claim: PendingClaim | null): Sh
     const id = window.setTimeout(() => setState((s) => (s.held === held ? { ...s, held: null, moments: NONE, from: NO_GHOSTS } : s)), MOTION.release);
     return () => window.clearTimeout(id);
   }, [held]);
-  return { moments: current.moments, from: current.from, landed: current.landed, played: current.played, held };
+  return { moments: current.moments, from: current.from, landed: current.landed, played: current.played, held, staged: current.staged };
 }

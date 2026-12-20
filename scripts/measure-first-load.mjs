@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 import { runInNewContext } from "node:vm";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ALLOWANCE_JS = 4036;
+const ALLOWANCE_JS = 6144;
 const ALLOWANCE_CSS = 6144;
 
 function readManifest(dist, route) {

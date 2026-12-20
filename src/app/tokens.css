@@ -80,6 +80,14 @@
   --dur-gap: 550ms;
   --dur-lamp: 600ms;
   --dur-reduced: 150ms;
+  /* Enamel phase 2 (Enamel §6). */
+  --dur-fly: 180ms;
+  --dur-pop: 120ms;
+  --dur-glaze: 480ms;
+  --dur-ring: 320ms;
+  --dur-kick: 140ms;
+  --dur-sheet: 200ms;
+  --dur-lamp-hit: 120ms;
   --stagger-own: 50ms;
   --stagger-others: 30ms;
   --ease-in: cubic-bezier(.55,0,1,.45);

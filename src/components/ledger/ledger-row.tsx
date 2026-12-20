@@ -4,6 +4,7 @@ import { Button } from "@/components/button";
 import { MiniCells } from "@/components/mini-cells";
 import { cellLabel } from "@/components/grid/cell-label";
 import { formatMoney } from "@/lib/money";
+import { feel } from "@/lib/feel";
 import { bonusText, markPaidLabel, releaseConfirm, rowCells, rowStateWord, type LedgerRowView } from "./ledger-view";
 
 type Props = {
@@ -86,7 +87,7 @@ export function LedgerRow(p: Props) {
                 <Button variant="text" onClick={p.onUndo} disabled={p.pending} data-testid="ledger-undo">Undo</Button>
               </span>
             ) : r.unpaid.length > 0 ? (p.actionable &&
-              <Button onClick={p.onPaid} disabled={p.pending} aria-label={markPaidLabel(r)} data-testid="ledger-paid">Paid</Button>
+              <Button onClick={(e) => { feel("tick", e); p.onPaid(); }} disabled={p.pending} aria-label={markPaidLabel(r)} data-testid="ledger-paid">Paid</Button>
             ) : (
               <span className="inline-flex min-h-11 items-center text-small font-semibold text-green">Paid</span>
             )}

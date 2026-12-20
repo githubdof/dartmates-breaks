@@ -3,13 +3,16 @@ import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { CopyField } from "@/components/copy-field";
 
-/** Copies the share text; when the clipboard is blocked, shows the text in a selectable field instead. */
+/**
+ * Copies the share text; when the clipboard is blocked, shows the text in a selectable field instead. A fragment: the
+ * button sits in Replay's row (Enamel §5.6) and the fallback field takes a full row of its own under it.
+ */
 export function ShareButton({ value }: { value: string }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="mt-4 space-y-3">
-      <CopyButton value={value} label="Share" copiedLabel="Copied" testId="share" onFail={() => setFailed(true)} />
-      {failed && <div className="rounded-card border border-wire bg-card p-3 text-ink"><CopyField label="Share text" value={value} /></div>}
-    </div>
+    <>
+      <CopyButton value={value} label="Share" copiedLabel="Copied" testId="share" cue="tick" onFail={() => setFailed(true)} />
+      {failed && <div className="w-full rounded-card border border-wire bg-card p-3 text-ink"><CopyField label="Share text" value={value} /></div>}
+    </>
   );
 }

@@ -109,6 +109,7 @@ export default async function ResultPage({ params }: Props) {
         handleOf={handleOf}
         hostName={hostLabel(page.host)}
         view={grid.showHolders ? "member" : "kit"}
+        share={<ShareButton value={share} />}
         headline={
           <div className="text-center">
             {/* Two lines, one sentence: the h1's text is still "Top spot: line N" (.poster-line capitalises the first letter in CSS). */}
@@ -148,7 +149,6 @@ export default async function ResultPage({ params }: Props) {
         Ran {when(res.draw.createdAt)}. Requested by {res.hostHandle ? `@${res.hostHandle}` : "the host"}
         {res.request.onBehalfNote ? `, run by an admin: ${res.request.onBehalfNote}` : ""}.
       </p>
-      <ShareButton value={share} />
       <Verify inputs={publicInputs} seed={res.draw.seed} relayUrl={relayUrl} />
       <details className="mt-3 rounded-card border border-wire bg-card text-ink" data-testid="technical-details">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">Technical details</summary>

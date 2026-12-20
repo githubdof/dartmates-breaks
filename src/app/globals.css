@@ -272,11 +272,20 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
 button[data-cell] { transition: transform var(--dur-unpress) var(--ease-over); }
 button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transform: scale(0.94); transition: transform var(--dur-press) var(--ease-out); }
 
-/* Claim commits: the tag drops 6 px in, the cell squashes and settles, the wire glints once in cream, the ring lands. */
-[data-moment="drop"] { contain: none; z-index: 1; animation: squash calc(var(--dur-squash) + var(--dur-settle)) linear calc(var(--i, 0) * var(--stagger-own) + var(--dur-drop)) both; }
-[data-moment="drop"] > .bc-in > .bc-tag { --drop: 6px; animation: land var(--dur-drop) var(--ease-in) calc(var(--i, 0) * var(--stagger-own)) both; }
-[data-moment="drop"] > .bc-in > .bc-ring { animation: fadein var(--dur-drop) step-end calc(var(--i, 0) * var(--stagger-own)) both; }
-.bc-glint { position: absolute; inset: -1px; border: 1px solid color-mix(in srgb, var(--board-cream) 70%, transparent); pointer-events: none; opacity: 0; animation: glint var(--dur-glint) var(--ease-out) calc(var(--i, 0) * var(--stagger-own) + var(--dur-drop)) forwards; }
+/* The brackets pop 1.15 → 1 on the cell the viewer just selected by a tap (Enamel §6.2): data-pop is set for that tap
+   only, so a selection restored from ?pick= never pops. */
+.bc-brackets[data-pop] { animation: pop var(--dur-pop) var(--ease-over); }
+/* Lines ticked paid (Enamel §6.2): one cell pops 1.08 as the check mark arrives, the viewer's first paid cell in line
+   order, whatever the count (P5). No fill: the cell is at rest until the mark lands. */
+.board-frame > :nth-child(1 of [data-moment="paid"][data-mine]) { --pop: 1.08; animation: pop var(--dur-pop) var(--ease-over) var(--dur-fly); }
+
+/* Claim commits (Enamel §4): the cell sets at --land with the shipped squash and glint; the tag and the ring appear
+   at that moment. Unstaged by default, so every cell sets in the same frame (K4); a staged run (the viewer chose the
+   lines and one dart flies first) spaces them 50 ms apart behind --dur-fly. */
+[data-moment="drop"] { --land: 0ms; contain: none; z-index: 1; animation: squash calc(var(--dur-squash) + var(--dur-settle)) linear var(--land) both; }
+[data-staged] [data-moment="drop"] { --land: calc(var(--i, 0) * var(--stagger-own) + var(--dur-fly)); }
+[data-moment="drop"] > .bc-in > :is(.bc-tag, .bc-ring) { animation: fadein var(--land) step-end both; }
+.bc-glint { position: absolute; inset: -1px; border: 1px solid color-mix(in srgb, var(--board-cream) 70%, transparent); pointer-events: none; opacity: 0; animation: glint var(--dur-glint) var(--ease-out) var(--land, 0ms) forwards; }
 
 /* Others claim: their tag (or the kit band) fades in. No squash, no glint. */
 [data-moment="others-in"] > .bc-in > .bc-tag,
@@ -329,6 +338,8 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 
 /* Line sniped: a 2 px ink strike draws across the number, left to right. */
 [data-moment="sniped"] > .bc-in > .bc-num > .bc-strike { transform-origin: left center; animation: strike var(--dur-strike) var(--ease-out) both; }
+/* Then one shake (Enamel §6.2), 2 px like every other: the cell itself, once its strike is drawn. */
+[data-moment="sniped"] { --shake: 2px; animation: shake var(--dur-shake) linear var(--dur-strike) both; }
 
 /* The caller (§7): Big Shoulders 800 26/28 on the wall (the Display cut is pinned in the base layer), a 4 px left rule;
    drops in with a 2 px overshoot (--ease-over over a 24 px drop peaks about 2 px past rest). */
@@ -359,10 +370,10 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 /* ---- The reveal's impact (spec §7): only the targeted cell changes during a throw. ---- */
 /* Skip: the final state at once; the lights lift in one fade of at most --dur-reduced (recorded ruling 35). */
 [data-skip] .bc-dim { transition-duration: var(--dur-reduced); }
-/* Impact: the cell (not the board) squashes, settles, then shakes one cycle on x. */
+/* Impact: the cell (not the board) squashes, settles, then shakes one cycle on x. One size for every place (Enamel §3,
+   K3): the attribute carries no place, and nothing is bigger for the top spot. */
 [data-impact] { contain: none; z-index: 1; animation: squash-throw calc(var(--dur-squash) + var(--dur-throw-settle)) linear both, shake var(--dur-shake) linear calc(var(--dur-squash) + var(--dur-throw-settle)) both; }
-[data-impact="1"] { --squash-to: 0.9; --shake: 4px; }
-[data-impact="2"], [data-impact="3"] { --squash-to: 0.92; --shake: 2px; }
+[data-impact] { --squash-to: 0.92; --shake: 2px; }
 /* While the reveal plays, the result's text waits (it stays in the DOM and in the accessibility tree). */
 [data-playing] [data-reveal-text] { opacity: 0; }
 /* 36.36 % = --dur-squash / (--dur-squash + --dur-throw-settle). */
@@ -372,10 +383,49 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
   [data-impact] { animation: none !important; }
 }
 
+/* ---- Enamel phase 2 (Enamel §6). transform, translate, scale and opacity only. ---- */
+@keyframes pop { from { scale: var(--pop, 1.15); } }
+@keyframes glaze { from { translate: -480% 0; } }
+@keyframes ring { from { scale: .6; opacity: .5; } to { scale: 2.5; opacity: 0; } }
+@keyframes kick { 40% { translate: 0 2px; } }
+@keyframes rise { from { translate: 0 8px; opacity: 0; } }
+/* .47 of --lamp-hit over the standing lamp (step 4, 0.20) composites to 0.32 at the centre: the cap Enamel §4 gives. */
+@keyframes lamp-hit { from { opacity: .47; } to { opacity: 0; } }
+
+/* The reveal's stage: an ancestor of the board frame, so nothing here animates inside the frame (journey-2). */
+[data-stage]::before { content: ""; position: absolute; inset: -32px -16px; pointer-events: none; opacity: 0; background-image: radial-gradient(ellipse at center, var(--lamp-hit), transparent 70%); }
+[data-stage][data-kick] { animation: kick var(--dur-kick) var(--ease-out); }
+[data-stage][data-kick]::before { animation: lamp-hit var(--dur-lamp-hit) linear; }
+
+/* The fx layer (src/components/fx/fx-layer.ts): fixed over the page, outside the board frame. Its pieces sit at its
+   top-left corner and are moved by transform; the ring is placed by left and top and grown by the `ring` keyframe. */
+.fx-layer > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.fx-ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2.5px solid var(--board-cream); animation: ring var(--dur-ring) var(--ease-out) both; }
+
+/* Board fills (Enamel §6.2): the glaze pass. One band crosses the board once, from off its left edge to where it rests;
+   no cell changes. It waits a beat off the edge, so the eye is on the board, then crosses at an even pace: eased out
+   and started at once, most of its travel was spent in the page's first frames. fx-layer.ts sets data-celebrate on the
+   board's wrapper for --dur-beat + --dur-glaze, on the break page only. */
+[data-celebrate] .board-glaze i { animation: glaze var(--dur-glaze) linear var(--dur-beat) both; }
+
+/* Sheets and toasts (Enamel §6.2): rise 8 px with a fade as they appear. A sheet never fades by its own opacity: that
+   dims every word in it for 200 ms, which an accessibility check landing there reports as low contrast. The sheet only
+   moves (the !important outranks the keyframe's opacity), and a veil in the sheet's own colour, taking no pointer,
+   fades off its contents. A sheet closes at once, as shipped. */
+dialog.sheet[open], .toast { animation: rise var(--dur-sheet) var(--ease-out); }
+dialog.sheet[open] { opacity: 1 !important; }
+.sheet-veil { position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: inherit; pointer-events: none; opacity: 0; }
+dialog.sheet[open] > .sheet-veil { animation: fadeout var(--dur-sheet) var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-celebrate] *, [data-stage], .fx-layer *, .board-glaze * { animation: none !important; }
+}
+
 /* ---------- Enamel shell on felt routes (§5.5). Phase 1 scope: html:has([data-felt]). Unlayered, because the
    elements below carry utilities and utilities outrank every layer. ---------- */
 html:has([data-felt]) .app-header { background: var(--felt) var(--felt-tile); border-bottom-width: 0; color: var(--board-text); }
 html:has([data-felt]) .app-header a { color: var(--board-text); }
+html:has([data-felt]) .app-header button { color: var(--board-text); }
 html:has([data-felt]) .app-header nav a:not([aria-current]) { color: var(--board-text-2); }
 /* The account disc is ink: a steel rim keeps it off the felt until the dart avatar arrives (phase 3). */
 html:has([data-felt]) .app-header [data-testid="account-link"] > span[aria-hidden] { box-shadow: 0 0 0 1.5px var(--steel-hi); }
@@ -402,3 +452,11 @@ html:has([data-felt]) :is(.btn-primary, .btn-secondary):active:not(:disabled, [a
 @media (prefers-reduced-motion: reduce) {
   html:has([data-felt]) :is(.btn-primary, .btn-secondary):active { transform: none; }
 }
+
+/* ---- The settings switch (Enamel §7): a 44 px target around a 44 x 28 track, ink on paper. On is the knob moved
+   across and the track filled, so the state is a shape and a position, never a colour alone. ---- */
+.switch { display: inline-flex; align-items: center; height: 44px; flex: none; }
+.switch > span { position: relative; width: 44px; height: 28px; border-radius: 14px; border: 2px solid var(--ink); background-color: var(--card); }
+.switch > span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background-color: var(--ink); transition: translate var(--dur-unpress) var(--ease-out); }
+.switch[aria-checked="true"] > span { background-color: var(--ink); }
+.switch[aria-checked="true"] > span::after { translate: 16px 0; background-color: var(--card); }

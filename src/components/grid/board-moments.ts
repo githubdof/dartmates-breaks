@@ -134,6 +134,11 @@ export type MomentState = {
   played: ReadonlyMap<number, CellMoment>;
   /** The member-view board drawn while the viewer's own last lines drain (drainCells); null otherwise. */
   held: HeldBoard | null;
+  /**
+   * The run in play landed lines the viewer chose (a selection, "Take the last N"): one dart flies and the cells set
+   * behind it. False for everything else, a claim whose numbers the server picked included: that one is never staged (K4).
+   */
+  staged: boolean;
 };
 
 /** Whether a cell looks the same in two renders (everything a moment or the cell's drawing reads). */
@@ -156,7 +161,7 @@ export function stepMoments(state: MomentState, next: BoardSnap, claim: PendingC
   const moves = (m: ReadonlyMap<number, CellMoment>) => [...m.values()].some((x) => x !== "still");
   if (!moves(moments)) {
     if (!moves(state.moments)) return { ...state, snap: next, landed };
-    if (state.snap.view !== next.view) return { snap: next, moments: NO_MOMENTS, from: NO_GHOSTS, landed, played: NO_MOMENTS, held: null }; // a view switch shows the final state still
+    if (state.snap.view !== next.view) return { snap: next, moments: NO_MOMENTS, from: NO_GHOSTS, landed, played: NO_MOMENTS, held: null, staged: false }; // a view switch shows the final state still
     const was = new Map(state.snap.cells.map((c) => [c.number, c]));
     const changed = next.cells.filter((c) => { const p = was.get(c.number); return !p || !sameCell(p, c); }).map((c) => c.number);
     if (changed.length === 0) return { ...state, snap: next, landed };
@@ -167,7 +172,7 @@ export function stepMoments(state: MomentState, next: BoardSnap, claim: PendingC
   // The viewer's own last lines went (member → kit): hold the member view while they drain (spec §7 Release).
   const draining = state.snap.view === "member" && next.view === "kit" && [...moments.values()].includes("release");
   const held: HeldBoard | null = draining ? { cells: drainCells(state.snap.cells, next.cells), view: "member" } : null;
-  return { snap: next, moments, from: ghostsFrom(state.snap.cells, moments), landed, played: moments, held };
+  return { snap: next, moments, from: ghostsFrom(state.snap.cells, moments), landed, played: moments, held, staged: landed.length > 0 && claim?.numbers != null };
 }
 
 const NO_MOMENTS: ReadonlyMap<number, CellMoment> = new Map();
@@ -191,23 +196,57 @@ export function momentOrder(moments: ReadonlyMap<number, CellMoment> | undefined
 export const countMoment = (moments: ReadonlyMap<number, CellMoment>, kind: CellMoment): number =>
   [...moments.values()].filter((m) => m === kind).length;
 
-/** When each dropping flight lands: the end of its drop, 50 ms apart, at most 5 (cells past the cap set still). */
-export function landingTimes(dropping: number): number[] {
-  return Array.from({ length: Math.min(Math.max(0, dropping), DROP_CAP) }, (_, i) => i * MOTION.staggerOwn + MOTION.drop);
+/**
+ * When each claimed cell sets (Enamel §4), at most 5 (cells past the cap set still). Staged, the lines the viewer chose:
+ * behind the one dart, 180 + 50 × i ms. Not staged, the lines the server picked: all at once, no stagger (K4).
+ */
+export function landingTimes(dropping: number, staged = true): number[] {
+  return Array.from({ length: Math.min(Math.max(0, dropping), DROP_CAP) }, (_, i) => (staged ? i * MOTION.staggerOwn + MOTION.fly : 0));
 }
 
-/** The pay sheet opens at the last landing or at 400 ms, whichever comes first; at once with nothing to land or reduced motion. */
-export function paySheetDelay(dropping: number, reduced: boolean): number {
-  const t = landingTimes(dropping);
-  return reduced || t.length === 0 ? 0 : Math.min(PAY_SHEET_MAX_MS, t[t.length - 1]);
+/**
+ * The pay sheet opens at the last landing or at 400 ms, whichever comes first; after the squash for a claim that is
+ * not staged, so the set is seen; at once with nothing to land or reduced motion.
+ */
+export function paySheetDelay(dropping: number, reduced: boolean, staged = true): number {
+  const t = landingTimes(dropping, staged);
+  if (reduced || t.length === 0) return 0;
+  return staged ? Math.min(PAY_SHEET_MAX_MS, t[t.length - 1]) : MOTION.squash + MOTION.settle;
 }
 
-/** The longest any claim moment runs, stagger included (the fifth drop's glint). */
+/** What one claim shows and sounds when its lines land. The counts are types: there is no second flight or thud to ask for. */
+export type ClaimShow = { flights: 0 | 1; dartTo: number | null; whoosh: boolean; thuds: 1; landings: number[] };
+
+/**
+ * The claim's show (Enamel §6.2, §9 rows 7 and 11), from the lines that dropped. One line or five give the same single
+ * dart (to the lowest-numbered line), whoosh and thud: count never scales (P5). A claim that is not staged, and any
+ * claim under reduced motion, starts no flight and no whoosh and sets its cells together, with one thud (K4).
+ */
+export function claimShow(drops: readonly number[], staged: boolean, reduced: boolean): ClaimShow | null {
+  if (drops.length === 0) return null;
+  const fly = staged && !reduced;
+  return { flights: fly ? 1 : 0, dartTo: fly ? Math.min(...drops) : null, whoosh: fly, thuds: 1, landings: landingTimes(drops.length, fly) };
+}
+
+/** What lines ticked paid show and sound. The counts are types: there is no second mark, pop or ting to ask for. */
+export type PaidShow = { marks: 1; pops: 1; tings: 1; markTo: number };
+
+/**
+ * The viewer's own lines the host just ticked paid (Enamel §6.2, §9 row 11): one check mark to the lowest-numbered of
+ * them, one pop of that cell and one ting, whether it is one line or five (P5). Other people's lines turning paid,
+ * and a paid line that did not move in this run, show nothing new.
+ */
+export function paidShow(played: ReadonlyMap<number, CellMoment>, cells: readonly GridCell[]): PaidShow | null {
+  const mine = cells.filter((c) => c.mine && played.get(c.number) === "paid").map((c) => c.number);
+  return mine.length > 0 ? { marks: 1, pops: 1, tings: 1, markTo: Math.min(...mine) } : null;
+}
+
+/** The longest any claim moment runs, stagger included (the fifth staged cell's glint, behind the flight). */
 export function longestMoment(): number {
   const own = (DROP_CAP - 1) * MOTION.staggerOwn;
   const others = 7 * MOTION.staggerOthers;
   return Math.max(
-    own + MOTION.drop + MOTION.glint, own + MOTION.drop + MOTION.squash + MOTION.settle, own + MOTION.sent,
+    own + MOTION.fly + MOTION.glint, own + MOTION.fly + MOTION.squash + MOTION.settle, own + MOTION.sent,
     others + MOTION.set + MOTION.seat, others + MOTION.others, MOTION.release, MOTION.strike,
   );
 }
