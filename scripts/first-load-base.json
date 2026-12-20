@@ -1,7 +1,8 @@
 {
   "route": "/b/[id]",
   "commit": "ba809fd",
-  "js": 203120,
+  "js": 204984,
   "css": 12268,
-  "allowanceJs": 4036
+  "allowanceJs": 4036,
+  "note": "js is ba809fd's 203120 B plus 1864 B, the framework growth measured on main from Next 16.4.2 (206803 B) to 16.5.1 (208667 B). The app's share of the allowance is unchanged."
 }
