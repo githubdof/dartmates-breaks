@@ -302,6 +302,9 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 [data-moment="paid"] > .bc-in > .bc-num { animation: fadein var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both; }
 [data-moment="paid"] > .bc-in > .bc-tag { animation: fadein var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both, seat var(--dur-seat) var(--ease-over) calc(var(--i, 0) * var(--stagger-others) + var(--dur-set)) both; }
 [data-moment="paid"] > .bc-ghost { z-index: 2; animation: fadeout var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both; }
+/* The old number keeps the old ink. The ghost sits inside the paid cell, so the paid ink reached it: cream on a dark
+   face and in the kit view, over the ghost's own cream chip, which left a blank block until the fade ended. */
+[data-moment="paid"] > .bc-ghost .bc-num { color: var(--board-ink); }
 
 /* Paid undone: the ink is back at once; the old overlay (the ghost, under the number) fades out. */
 [data-moment="paid-undo"] > .bc-ghost { z-index: 0; animation: fadein var(--dur-set) var(--ease-inout) calc(var(--i, 0) * var(--stagger-others)) reverse both; }
@@ -385,15 +388,21 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 
 /* ---- Enamel phase 2 (Enamel §6). transform, translate, scale and opacity only. ---- */
 @keyframes pop { from { scale: var(--pop, 1.15); } }
-@keyframes glaze { from { translate: -480% 0; } }
+/* Once round, in band widths: from rest off the board's right edge, then from off its left edge back to rest, at one
+   pace. It starts and ends where the band rests, so nothing jumps; the change of side is made out of sight. */
+@keyframes glaze { from { translate: 0 0; } 39.08% { translate: 340% 0; } 39.09% { translate: -530% 0; } }
 @keyframes ring { from { scale: .6; opacity: .5; } to { scale: 2.5; opacity: 0; } }
 @keyframes kick { 40% { translate: 0 2px; } }
 @keyframes rise { from { translate: 0 8px; opacity: 0; } }
 /* .47 of --lamp-hit over the standing lamp (step 4, 0.20) composites to 0.32 at the centre: the cap Enamel §4 gives. */
 @keyframes lamp-hit { from { opacity: .47; } to { opacity: 0; } }
 
-/* The reveal's stage: an ancestor of the board frame, so nothing here animates inside the frame (journey-2). */
-[data-stage]::before { content: ""; position: absolute; inset: -32px -16px; pointer-events: none; opacity: 0; background-image: radial-gradient(ellipse at center, var(--lamp-hit), transparent 70%); }
+/* The reveal's stage: an ancestor of the board frame, so nothing here animates inside the frame (journey-2). The pulse
+   is the lamp's box. The board covers its middle, so it shows as a halo: flat behind the board, and fading out over the
+   20 px that show above and below the frame (the frame is drawn 12 px past the stage) and over the gutter at each end.
+   A radial fade ended at the frame's edge, and nothing of the pulse was seen. */
+[data-stage]::before { content: ""; position: absolute; inset: -32px -16px; pointer-events: none; opacity: 0; background-color: var(--lamp-hit);
+  mask-image: linear-gradient(transparent, #000 20px calc(100% - 20px), transparent), linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent); mask-composite: intersect; }
 [data-stage][data-kick] { animation: kick var(--dur-kick) var(--ease-out); }
 [data-stage][data-kick]::before { animation: lamp-hit var(--dur-lamp-hit) linear; }
 
@@ -402,10 +411,10 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 .fx-layer > * { position: absolute; left: 0; top: 0; will-change: transform; }
 .fx-ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2.5px solid var(--board-cream); animation: ring var(--dur-ring) var(--ease-out) both; }
 
-/* Board fills (Enamel §6.2): the glaze pass. One band crosses the board once, from off its left edge to where it rests;
-   no cell changes. It waits a beat off the edge, so the eye is on the board, then crosses at an even pace: eased out
-   and started at once, most of its travel was spent in the page's first frames. fx-layer.ts sets data-celebrate on the
-   board's wrapper for --dur-beat + --dur-glaze, on the break page only. */
+/* Board fills (Enamel §6.2): the glaze pass. One band crosses the board once and comes to rest; no cell changes. It
+   holds at rest for a beat, so the eye is on the board, then goes round at an even pace: eased out and started at once,
+   most of its travel was spent in the page's first frames. fx-layer.ts sets data-celebrate on the board's wrapper for
+   --dur-beat + --dur-glaze, on the break page only, and starts the confetti as it takes the attribute away. */
 [data-celebrate] .board-glaze i { animation: glaze var(--dur-glaze) linear var(--dur-beat) both; }
 
 /* Sheets and toasts (Enamel §6.2): rise 8 px with a fade as they appear. A sheet never fades by its own opacity: that

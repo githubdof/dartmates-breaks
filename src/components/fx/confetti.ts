@@ -19,6 +19,15 @@ export function confettiPieces(rect: { left: number; top: number; width: number 
   }));
 }
 
+/**
+ * One strip, drawn about the origin. The kit's dark is the felt's own hue, so on the felt a dark strip was lost: it
+ * carries a 1 px cream edge, cream first and the strip over it. The same three colours, in the same turn; no fourth.
+ */
+export function drawPiece(g: Pick<CanvasRenderingContext2D, "fillStyle" | "fillRect">, p: Pick<Piece, "w" | "h" | "c">, colours: readonly string[]): void {
+  if (p.c === 0) { g.fillStyle = colours[2]; g.fillRect(-p.w / 2 - 1, -p.h / 2 - 1, p.w + 2, p.h + 2); }
+  g.fillStyle = colours[p.c]; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+}
+
 const FADE_MS = 350;
 
 /** Starts the fall over the viewport and returns its stop. The canvas removes itself at `ms`; nothing loops. */
@@ -51,7 +60,7 @@ export function startConfetti(frame: Element, pieces: number, ms: number): () =>
       for (const p of ps) {
         p.vy += 620 * dt; p.vx *= 0.992; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
         g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(p.ph + el / 110));
-        g.fillStyle = colours[p.c]; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore();
+        drawPiece(g, p, colours); g.restore();
       }
       requestAnimationFrame(tick);
     };

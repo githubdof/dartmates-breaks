@@ -1,7 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { MOTION } from "@/lib/motion";
 import { CHECK, DART, FULL, celebrate, centreOf, claim, clear, dartTurn, filled, flyCheck, flyDart, paid, ring, shake, unmount, warm } from "./fx-layer";
+
+const confetti = vi.hoisted(() => ({ startConfetti: vi.fn(() => () => {}) }));
+vi.mock("./confetti", () => confetti);
 
 describe("the fx layer (Enamel §6.1)", () => {
   it("points the dart along its path: up is 0, right is 90, down-left is 225", () => {
@@ -60,5 +64,51 @@ describe("the fx layer (Enamel §6.1)", () => {
     expect(src).toMatch(/import\("\.\/fx-layer"\)/);
     expect(src).not.toMatch(/^import (?!type)[^;]*fx-layer/m);
     expect(src).not.toMatch(/data-fx-layer|data-confetti-root/);
+  });
+});
+
+describe("a full board's celebration is in sequence: the glaze pass, then the confetti (Enamel §6.2)", () => {
+  const PASS = MOTION.beat + MOTION.glaze;
+  /** A board on the page: its wrapper, which takes data-celebrate, and its frame. */
+  const boardOf = () => {
+    const attrs = new Set<string>(), frame = { isConnected: true };
+    const board = { isConnected: true, querySelector: (q: string) => (q === ".board-frame" ? frame : null), setAttribute: (k: string) => { attrs.add(k); }, removeAttribute: (k: string) => { attrs.delete(k); } };
+    return { board: board as unknown as Element, frame, attrs };
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("window", { setTimeout: (f: () => void, ms: number) => setTimeout(f, ms) });
+    confetti.startConfetti.mockClear();
+  });
+  afterEach(() => { clear(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  it("lays the glaze first and starts the confetti as the pass ends, so neither covers the other", async () => {
+    const { board, frame, attrs } = boardOf();
+    filled(board);
+    expect(attrs.has("data-celebrate")).toBe(true); // the pass begins with the celebration
+    await vi.advanceTimersByTimeAsync(PASS - 1);
+    expect(attrs.has("data-celebrate")).toBe(true);
+    expect(confetti.startConfetti).not.toHaveBeenCalled(); // nothing falls over the band while it crosses
+    await vi.advanceTimersByTimeAsync(1);
+    expect(attrs.has("data-celebrate")).toBe(false); // the band is at rest
+    expect(confetti.startConfetti).toHaveBeenCalledTimes(1);
+    expect(confetti.startConfetti).toHaveBeenCalledWith(frame, FULL.pieces, FULL.ms); // the frame and two constants: the board alone
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(confetti.startConfetti).toHaveBeenCalledTimes(1); // once
+  });
+  it("starts no confetti for a board that was cleared, or that left the page, during the pass", async () => {
+    const gone = boardOf();
+    filled(gone.board);
+    await vi.advanceTimersByTimeAsync(PASS / 2);
+    clear(); // the page goes away
+    await vi.advanceTimersByTimeAsync(PASS);
+    expect(confetti.startConfetti).not.toHaveBeenCalled();
+
+    const listed = boardOf();
+    filled(listed.board);
+    listed.frame.isConnected = false; // Grid | List: the board is showing as a list
+    await vi.advanceTimersByTimeAsync(PASS);
+    expect(confetti.startConfetti).not.toHaveBeenCalled();
   });
 });

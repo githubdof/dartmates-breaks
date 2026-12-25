@@ -85,6 +85,24 @@ describe("Enamel phase 2 motion (Enamel §9 row 10, §10)", () => {
     expect(css).not.toMatch(/\binfinite\b/);
     expect(css.match(/animation-iteration-count/g)).toHaveLength(1); // the global reduced-motion reset only
   });
+  it("shows the pulse as a halo above and below the frame, no stronger than before and no wider than the lamp", () => {
+    const rule = /\[data-stage\]::before \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("inset: -32px -16px;"); // the lamp's own reach (LAMP_POSITION): nothing scrolls sideways
+    // The frame is drawn 12 px past the stage, so 20 px of the box show above and below it. The pulse is flat --lamp-hit
+    // behind the board and fades to nothing over exactly those 20 px; the ends fade over the 16 px gutter.
+    expect(rule).toContain("background-color: var(--lamp-hit);");
+    expect(rule).not.toMatch(/gradient\([^)]*lamp-hit/);
+    expect(rule).toContain("mask-image: linear-gradient(transparent, #000 20px calc(100% - 20px), transparent), linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent);");
+    expect(rule).toContain("mask-composite: intersect;");
+    // The strength is untouched: .47 of --lamp-hit, falling to nothing, once (the cap is the token's 0.32).
+    expect(keyframes(css).get("lamp-hit")).toMatch(/^\s*from \{ opacity: \.47; \} to \{ opacity: 0; \}\s*$/);
+  });
+  it("keeps the old number's ink on its chip while a paid cell's face fades in: the ghost never takes the new ink", () => {
+    // Without it the ghost's number takes the paid cell's ink (cream on a dark face and in the kit view) over its own
+    // cream chip, and the number is a blank block until the fade ends.
+    expect(css).toContain('[data-moment="paid"] > .bc-ghost .bc-num { color: var(--board-ink); }');
+    expect(css.indexOf('[data-moment="paid"] > .bc-ghost .bc-num')).toBeGreaterThan(css.lastIndexOf("@layer components")); // unlayered: it outranks the layered paid ink
+  });
   it("moves the stage, never the frame, at a landing: 2 px down and back", () => {
     expect(css).toMatch(/\[data-stage\]\[data-kick\] \{ animation: kick var\(--dur-kick\) var\(--ease-out\); \}/);
     expect(keyframes(css).get("kick")).toMatch(/40%\s*\{\s*translate: 0 2px;/);

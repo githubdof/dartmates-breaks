@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { confettiPieces, pieceCount, startConfetti } from "./confetti";
+import { confettiPieces, drawPiece, pieceCount, startConfetti, type Piece } from "./confetti";
 
 const rect = { left: 12, top: 180, width: 365 };
 const seq = () => { let i = 0; return () => ((i++ * 0.6180339887) % 1); };
@@ -24,6 +24,19 @@ describe("the confetti (Enamel §9 row 5, K10)", () => {
     for (const n of thirds) expect(n).toBeGreaterThanOrEqual(20);
   });
   it("uses three colours only, in turn", () => expect(new Set(confettiPieces(rect, 40, seq()).map((p) => p.c))).toEqual(new Set([0, 1, 2])));
+  it("edges a strip in the kit's dark with 1 px of cream, so it reads on a felt of that colour; the other two are drawn bare", () => {
+    const colours = ["dark", "light", "cream"];
+    const drawn = (c: 0 | 1 | 2) => {
+      const rects: [string, number, number, number, number][] = [];
+      const g = { fillStyle: "", fillRect(x: number, y: number, w: number, h: number) { rects.push([this.fillStyle, x, y, w, h]); } };
+      drawPiece(g, { w: 6, h: 12, c } as Piece, colours);
+      return rects;
+    };
+    expect(drawn(0)).toEqual([["cream", -4, -7, 8, 14], ["dark", -3, -6, 6, 12]]); // cream first, 1 px proud all round
+    expect(drawn(1)).toEqual([["light", -3, -6, 6, 12]]);
+    expect(drawn(2)).toEqual([["cream", -3, -6, 6, 12]]);
+    expect(drawPiece.length).toBe(3); // the canvas, the strip and the three colours: no fourth colour can reach it
+  });
   it("halves the count on four cores or fewer, and only there", () => {
     expect(pieceCount(90, 8)).toBe(90); expect(pieceCount(90, 4)).toBe(45); expect(pieceCount(40, 2)).toBe(20); expect(pieceCount(90, undefined)).toBe(90);
   });

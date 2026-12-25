@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CUES } from "@/lib/feel";
 import { revealPlan, type RevealPlan, type RevealStep } from "./reveal-plan";
-import { CELEBRATION, GHOSTS, LANDING, revealCues, type RevealCue } from "./reveal-cues";
+import { CELEBRATION, GHOSTS, LANDING, ghostAt, revealCues, type RevealCue } from "./reveal-cues";
 
 // Enamel §3 K3 and K4, §9 rows 3 to 6 and 8: the reveal's cues are a pure function of its plan, one set for every
 // place, one celebration, a bed that holds, one scrape for the read-out.
@@ -46,7 +46,23 @@ describe("revealCues(plan)", () => {
       expect(cues.filter((c) => c.buzz).every((c) => c.sound === "thud")).toBe(true);
     }
   });
-  it("two ghosts, on the dart's line, at .3 and .15, for every throw", () => expect(GHOSTS).toEqual([{ lagMs: 28, opacity: 0.3 }, { lagMs: 56, opacity: 0.15 }]));
+  it("two ghosts, on the dart's line, at .3 and .15, for every throw", () => expect(GHOSTS).toEqual([{ behindPx: 32, opacity: 0.3 }, { behindPx: 64, opacity: 0.15 }]));
+  it("a ghost trails the dart by a fixed length on the same straight line, and is never drawn behind the oche or at the landing", () => {
+    const from = { x: 100, y: 300 }, to = { x: 220, y: 140 }; // a 3-4-5 line, 200 px long
+    for (const g of GHOSTS) {
+      for (const e of [0.4, 0.5, 0.75, 0.99]) {
+        const tip = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }, at = ghostAt(from, to, e, g.behindPx);
+        if (!at) throw new Error(`no ghost at ${e}`);
+        expect(Math.hypot(tip.x - at.x, tip.y - at.y)).toBeCloseTo(g.behindPx); // the same gap for the whole throw: a trail, not a smear
+        expect((at.x - from.x) * (to.y - from.y) - (at.y - from.y) * (to.x - from.x)).toBeCloseTo(0); // on the line
+        expect(at.y).toBeLessThanOrEqual(from.y); // between the oche and the cell
+      }
+      expect(ghostAt(from, to, (g.behindPx - 1) / 200, g.behindPx)).toBeNull(); // the dart has not gone that far yet
+      expect(ghostAt(from, to, 1, g.behindPx)).toBeNull(); // gone at the landing
+    }
+    expect(ghostAt(from, from, 0.5, 32)).toBeNull(); // no line, no ghost
+    expect(ghostAt.length).toBe(4); // two points, the dart's progress and a length: nothing about the line thrown for
+  });
   it("one roar and one confetti start per reveal, in one cue, after the final call; a call carries no cue (§9 row 5)", () => {
     expect(CELEBRATION).toEqual({ pieces: 90, ms: 1800 });
     for (const p of PLANS) {

@@ -378,7 +378,8 @@ export function BreakInteractive(p: BreakInteractiveProps) {
 
   const bar = claimBar({
     status: p.status, signedIn: p.signedIn, claimMode: p.claimMode, selected, priceCents: p.priceCents, openCount: p.counts.open,
-    allowance: p.allowance, owe: p.owe, justSent, hostName: p.hostName, payee: p.payee, closedDaysAgo: p.closedDaysAgo,
+    // What the pay step shows as owed: the server's owe, or the provisional one a claim's answer set until it lands.
+    allowance: p.allowance, owe: pay.owe, justSent, hostName: p.hostName, payee: p.payee, closedDaysAgo: p.closedDaysAgo,
     viewerIsHost: p.viewerIsHost,
   });
   // Closing the sheet hands focus back to the bar. The Sheet does it itself, but if the claim is still resolving it

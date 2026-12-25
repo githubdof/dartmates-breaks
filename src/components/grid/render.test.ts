@@ -664,10 +664,22 @@ describe("sheets and toasts rise (Enamel §6.2)", () => {
 describe("the board fills and the draw starts (Enamel §6.2)", () => {
   it("lays the glaze in one pass, only where the page asks for a celebration", () => {
     // An even crossing, a beat after the celebration begins: eased out and started at once, most of the travel was over
-    // in the page's first frames and the pass was missed. Until the beat is up the band waits off the board's edge.
+    // in the page's first frames and the pass was missed.
     expect(css).toContain("[data-celebrate] .board-glaze i { animation: glaze var(--dur-glaze) linear var(--dur-beat) both; }");
     expect(css).not.toMatch(/^\s*\.board-glaze i \{[^}]*animation/m);
-    expect(/@keyframes glaze \{([^@]*)\}/.exec(css)?.[1]).toMatch(/^\s*from\s*\{\s*translate:[^;}]*;\s*\}\s*$/); // moves the band; no opacity, no cell
+    // The band never blinks: it starts where it rests (so it holds there for the beat, and a band already on screen does
+    // not jump), runs off the board's right edge, comes back from off its left edge and ends at rest: once round.
+    const frames = [...(/@keyframes glaze \{([^@]*)\}/.exec(css)?.[1] ?? "").matchAll(/([\w.%]+)\s*\{\s*([^}]*)\}/g)].map((m) => [m[1], m[2].trim()]);
+    expect(frames.every(([, body]) => /^translate: -?[\d.]+%? 0;$/.test(body))).toBe(true); // moves the band; no opacity, no cell
+    expect(frames[0]).toEqual(["from", "translate: 0 0;"]);
+    expect(frames).toHaveLength(3); // rest, off the right edge, off the left edge; `to` is the band at rest
+    const [out, back] = frames.slice(1).map(([at, body]) => ({ at: parseFloat(at), x: parseFloat(body.slice("translate: ".length)) }));
+    // In band widths (18 % of the board): at rest its centre is 67 % across. Clear of a board as tall as 7 rows of 8
+    // (the 22 degree slant reaches a fifth of the height either way) takes 3.4 widths to the right and 5.3 to the left.
+    expect(out.x).toBeGreaterThanOrEqual(340);
+    expect(back.x).toBeLessThanOrEqual(-530);
+    expect(back.at - out.at).toBeLessThan(0.1); // the jump from one side to the other is made off the board, in no time
+    expect(out.x / out.at).toBeCloseTo(-back.x / (100 - back.at), 0); // the same pace out and back
   });
   it("answers a full board with one cheer and one call into the fx layer, and a started draw with one step: no event, so no vibration (L2)", () => {
     const island = readFileSync(fileURLToPath(new URL("../break/break-interactive.tsx", import.meta.url)), "utf8");
@@ -680,6 +692,12 @@ describe("the board fills and the draw starts (Enamel §6.2)", () => {
     for (const cue of ["cheer", "step", "ting", "thud", "whoosh"]) expect(island, cue).not.toMatch(new RegExp(`feel\\("${cue}",`));
     // The celebration knows the board and nothing else: no cell, no person, no place reaches it (K10).
     expect(island).not.toMatch(/data-celebrate|startConfetti|celebrate\(/);
+  });
+  it("feeds the bar what the pay step shows as owed, so a chosen claim goes from the selection straight to You owe", () => {
+    const island = readFileSync(fileURLToPath(new URL("../break/break-interactive.tsx", import.meta.url)), "utf8");
+    // The provisional amount is set in the same update that clears the selection; the server's owe replaces it when
+    // the refreshed props land. With `p.owe` alone the idle bar showed for a frame or two in between.
+    expect(/const bar = claimBar\(\{[\s\S]*?\}\);/.exec(island)?.[0]).toContain("owe: pay.owe,");
   });
 });
 

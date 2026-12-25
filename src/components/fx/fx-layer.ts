@@ -174,19 +174,21 @@ export const FULL = { pieces: 40, ms: 1200 } as const;
 /**
  * Board fills, for the break page, once per viewer (the page decides that; the look-ups and timing live here). It is
  * given the board and nothing else, so it is the same for every viewer (L3, K10): the glaze pass, switched on by
- * data-celebrate on the board's wrapper and then removed, so List and back never replays it; and confetti over the
- * whole board. The band waits one beat off the board's edge (globals.css) and then crosses for --dur-glaze, so the
- * attribute stays for both. No cell is touched. A board showing as a list, or one that has left the page while
- * this chunk was on its way, gets nothing: the glaze is already at rest.
+ * data-celebrate on the board's wrapper and then removed, so List and back never replays it; and then confetti over
+ * the whole board. One after the other, so each is seen: the band holds at rest for one beat and goes once round for
+ * --dur-glaze (globals.css), the attribute stays for both, and the confetti starts as the band comes to rest. Falling
+ * from the first frame, the strips covered the pass. No cell is touched. A board showing as a list, or one that has
+ * left the page while this chunk was on its way or during the pass, gets nothing more: the glaze is already at rest.
  */
 export function filled(board: Element | null): void {
   if (off() || !board?.isConnected) return;
   try {
     const frame = board.querySelector(".board-frame");
     if (!frame) return;
+    const mine = gen;
     board.setAttribute("data-celebrate", "");
     window.setTimeout(() => board.removeAttribute("data-celebrate"), MOTION.beat + MOTION.glaze);
-    celebrate(frame, FULL.pieces, FULL.ms);
+    window.setTimeout(() => { if (mine === gen && frame.isConnected) celebrate(frame, FULL.pieces, FULL.ms); }, MOTION.beat + MOTION.glaze);
   } catch { /* the glaze stays at rest */ }
 }
 

@@ -16,7 +16,7 @@ import { DART_TIP, dartAngle, dartAt, easeIn } from "./dart";
 import { bannerText, placeCall, revealPlan, revealStateAt } from "./reveal-plan";
 import { readGate } from "./reveal-clock";
 import { REPLAY, soundPlate } from "./reveal-copy";
-import { CELEBRATION, GHOSTS, revealCues } from "./reveal-cues";
+import { CELEBRATION, GHOSTS, ghostAt, revealCues } from "./reveal-cues";
 import { useRevealClock } from "./use-reveal-clock";
 
 type Props = {
@@ -131,19 +131,20 @@ export function Reveal(p: Props) {
     const to = { x: c.left + c.width / 2 - s0.left, y: c.top + c.height / 2 - s0.top };
     const angle = dartAngle(from, to); // fixed once, here
     const start = performance.now();
-    const put = (d: SVGSVGElement, k: number, opacity: number) => {
-      const at = dartAt(from, to, easeIn(Math.max(0, k)));
-      d.style.transform = `translate(${at.x - DART_TIP.x}px, ${at.y - DART_TIP.y}px) rotate(${angle}deg)`;
-      d.style.opacity = String(opacity);
+    /** `at`: where the tip is; null puts the drawing out of sight where it was. */
+    const put = (d: SVGSVGElement, at: { x: number; y: number } | null, opacity: number) => {
+      if (at) d.style.transform = `translate(${at.x - DART_TIP.x}px, ${at.y - DART_TIP.y}px) rotate(${angle}deg)`;
+      d.style.opacity = String(at ? opacity : 0);
     };
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / MOTION.throw);
-      put(el, k, k < 1 ? 1 : 0);
-      // The ghosts: the same drawing on the same line at the same angle, a little behind, seen only between the oche
-      // and the cell and gone at the landing. Moved here, by this tween, so they add no animation of their own.
+      const k = Math.min(1, (now - start) / MOTION.throw), e = easeIn(k);
+      put(el, dartAt(from, to, e), k < 1 ? 1 : 0);
+      // The ghosts: the same drawing on the same line at the same angle, a fixed length behind (ghostAt), seen only
+      // between the oche and the cell and gone at the landing. Moved here, by this tween, so they add no animation
+      // of their own.
       GHOSTS.forEach((g, i) => {
-        const d = ghosts.current[i], kg = (now - start - g.lagMs) / MOTION.throw;
-        if (d) put(d, kg, trailing.current && k < 1 && kg > 0 ? g.opacity : 0);
+        const d = ghosts.current[i];
+        if (d) put(d, trailing.current ? ghostAt(from, to, e, g.behindPx) : null, g.opacity);
       });
       raf.current = k < 1 ? requestAnimationFrame(step) : null;
     };
@@ -270,7 +271,7 @@ export function Reveal(p: Props) {
           <Grid cells={shown} lineCount={p.lineCount} label="Lines" view={p.view} kit={p.kit} heat={p.heat} />
         </div>
         {GHOSTS.map((g, i) => (
-          <svg key={g.lagMs} ref={(el) => { ghosts.current[i] = el; }} aria-hidden viewBox="0 0 56 14" width={56} height={14} className={DART_CLASS} style={DART_STYLE}>{DART}</svg>
+          <svg key={g.behindPx} ref={(el) => { ghosts.current[i] = el; }} aria-hidden viewBox="0 0 56 14" width={56} height={14} className={DART_CLASS} style={DART_STYLE}>{DART}</svg>
         ))}
         <svg ref={dart} aria-hidden viewBox="0 0 56 14" width={56} height={14} className={DART_CLASS} style={DART_STYLE}>{DART}</svg>
       </div>

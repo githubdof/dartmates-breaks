@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { axeViolations, composeBreak, gotoReady, loginAs, ranBreak, signedIn } from "./helpers";
 import { feelLog, resetFeelLog, stubFeel } from "./feel-helpers";
-import { setKit } from "./db";
+import { setFlight, setKit } from "./db";
 import { SOURCES } from "../src/lib/feel-audio";
 
 // Sound and vibration, end to end (Enamel §9 rows 13 and 14). Every test stubs the audio and vibration APIs before
@@ -643,9 +643,21 @@ test("lines ticked paid give one check mark, one pop and one ting, for one line 
     const page = await member(browser, `${handle}@e2e.test`);
     await page.clock.install();
     await onBreak(page, url);
+    await setFlight(handle, { colour: "plum", shape: "standard" }); // a dark face: its paid ink is cream
     await claimLines(page, lines);
     await later(page);
     await page.waitForTimeout(700); // the claim's own dart and landings are over
+    // The old number, as each paid cell's ghost joins the page: its ink and the chip it sits on.
+    await page.evaluate(() => {
+      const inks: string[] = [];
+      (window as unknown as { __inks: string[] }).__inks = inks;
+      new MutationObserver(() => {
+        for (const num of document.querySelectorAll('[data-moment="paid"] > .bc-ghost .bc-num')) {
+          const cs = getComputedStyle(num);
+          inks.push(`${cs.color} on ${cs.backgroundColor}`);
+        }
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-moment"] });
+    });
     await gotoReady(host, url);
     await host.getByTestId("host-tools").click();
     await tickPaid(host, url, handle);
@@ -653,6 +665,10 @@ test("lines ticked paid give one check mark, one pop and one ting, for one line 
     await refreshNow(page);
     await expect(page.getByTestId(`cell-${lines[0]}`)).toHaveAttribute("data-state", "paid");
     await page.waitForTimeout(700);
+    // While the face fades in the old number holds in its old ink on its cream chip: never cream on cream, a blank block.
+    const inks = await page.evaluate(() => (window as unknown as { __inks: string[] }).__inks);
+    expect(inks.length, tag).toBeGreaterThanOrEqual(lines.length);
+    expect([...new Set(inks)], tag).toEqual(["rgb(21, 19, 15) on rgb(251, 247, 238)"]);
     return { log: await feelLog(page), pops: (await seen(page)).pops };
   };
   const one = await paidOf("a", [7]);
@@ -664,6 +680,36 @@ test("lines ticked paid give one check mark, one pop and one ting, for one line 
   }
   expect(one.log).toEqual(five.log); // count never scales
   expect([one.pops, five.pops]).toEqual([["7"], ["4"]]); // one cell: the lowest-numbered line
+});
+
+test("a chosen claim's bar goes from the selection straight to You owe: the idle bar never shows in between", async ({ browser }) => {
+  const host = await signedIn(browser, `fb6h${run}@e2e.test`, "host");
+  const url = await composeBreak(host, { title: `Feel bar ${run}`, lineCount: 12 });
+  const page = await member(browser, `fb6v${run}@e2e.test`);
+  await onBreak(page, url, { sound: false });
+  for (const n of [3, 7, 10]) await page.getByTestId(`cell-${n}`).click();
+  await expect(page.getByTestId("claim-submit")).toBeVisible();
+  // Every bar the page commits from here on. A bar shown for one frame is still a node added to the document.
+  await page.evaluate(() => {
+    const bars: string[] = [];
+    (window as unknown as { __bars: string[] }).__bars = bars;
+    const has = (id: string) => !!document.querySelector(`[data-testid="${id}"]`);
+    const kind = () => (has("claim-submit") ? "selection" : has("owed") ? "owe" : has("claim-step") || has("claim-rest") ? "idle" : "other");
+    new MutationObserver(() => { const k = kind(); if (k !== bars[bars.length - 1]) bars.push(k); }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByTestId("claim-submit").click();
+  await expect(page.getByTestId("pay-sheet")).toBeVisible();
+  await later(page);
+  await page.waitForTimeout(600); // the refreshed props have landed: the server's owe has replaced the provisional one
+  await expect(page.getByTestId("owed")).toHaveText("You owe $15 to @e2e-host");
+  const bars = await page.evaluate(() => (window as unknown as { __bars: string[] }).__bars);
+  expect(bars.filter((k) => k !== "selection")).toEqual(["owe"]); // never "idle": no stepper, no "Take the last N"
+  // The provisional owe is the bar's only until the server's arrives: giving the lines back leaves the idle bar.
+  await page.getByTestId("owed").click();
+  await page.getByRole("button", { name: "Give back these lines" }).click();
+  await page.getByRole("button", { name: "Give back 3 lines" }).click();
+  await expect(page.getByTestId("claim-step")).toBeVisible();
+  await expect(page.getByTestId("owed")).toHaveCount(0);
 });
 
 test("I've sent it: one chalk and one 18 ms buzz for one line or five, from the sheet and from the bar", async ({ browser }) => {

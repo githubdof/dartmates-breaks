@@ -16,8 +16,21 @@ import type { RevealPlan } from "./reveal-plan";
 
 /** What every landing is, whatever was thrown for: one ring, a 2 px kick, one lamp pulse, and 28 ms in a Replay. */
 export const LANDING = { ring: 1, kickPx: 2, lampPulses: 1, buzz: 28 } as const;
-/** Two ghosts behind every dart, on its line: how far behind, and how faint. */
-export const GHOSTS = [{ lagMs: 28, opacity: 0.3 }, { lagMs: 56, opacity: 0.15 }] as const;
+/**
+ * Two ghosts behind every dart, on its line: how far behind its tip, and how faint. A fixed length, not a delay: the
+ * throw eases in, so a ghost a few milliseconds behind lay on top of the dart for most of the throw and read as a smear.
+ */
+export const GHOSTS = [{ behindPx: 32, opacity: 0.3 }, { behindPx: 64, opacity: 0.15 }] as const;
+
+type Pt = { x: number; y: number };
+/**
+ * Where a ghost's tip is when the dart is at eased progress `e` of its one straight line: `behindPx` back along that
+ * line. Null until the dart has travelled that far (a ghost is never drawn behind the oche) and at the landing.
+ */
+export function ghostAt(from: Pt, to: Pt, e: number, behindPx: number): Pt | null {
+  const length = Math.hypot(to.x - from.x, to.y - from.y), k = e - behindPx / length;
+  return e < 1 && k >= 0 ? { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k } : null;
+}
 /** The one celebration of a completed draw: 90 strips for 1.8 s. Constants: nothing scales them. */
 export const CELEBRATION = { pieces: 90, ms: 1800 } as const;
 
