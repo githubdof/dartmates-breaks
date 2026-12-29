@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { Viewer } from "@/auth/viewer";
-import { Avatar } from "@/components/avatar";
+import { DartAvatar } from "@/components/dart-avatar";
 import { NavLinks } from "./nav-links";
 import { showHeaderNav } from "./nav";
 import { SignInLink } from "./sign-in-link";
 import { SoundButton } from "./sound-button";
 
-export function AppHeader({ viewer }: { viewer: Pick<Viewer, "handle" | "displayName" | "role"> | null }) {
+export function AppHeader({ viewer }: { viewer: Pick<Viewer, "handle" | "displayName" | "role" | "flightColour"> | null }) {
   const role = viewer?.role ?? null;
   return (
     <header className="app-header sticky top-0 z-10">
@@ -17,7 +17,7 @@ export function AppHeader({ viewer }: { viewer: Pick<Viewer, "handle" | "display
           <SoundButton />
           {viewer ? (
             <Link href="/account" data-testid="account-link" className="inline-flex min-h-11 min-w-11 items-center justify-center">
-              <Avatar name={viewer.displayName ?? viewer.handle} />
+              <DartAvatar colour={viewer.flightColour} size={36} />
               <span className="sr-only">Your account, signed in as {viewer.handle ? `@${viewer.handle}` : "a new account"}</span>
             </Link>
           ) : (

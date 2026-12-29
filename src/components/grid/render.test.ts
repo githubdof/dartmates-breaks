@@ -545,7 +545,7 @@ describe("the speaker button and its icons (Enamel §5.5, §7)", () => {
     const h = html(createElement(FlightSprite));
     for (const id of ["icon-sound", "icon-sound-off", "icon-vibration"]) expect(h).toMatch(new RegExp(`<symbol id="${id}" viewBox="0 0 24 24">`));
     expect(h).toContain('id="dart"');
-    expect(h.match(/<symbol /g)).toHaveLength(4);
+    expect(h.match(/<symbol /g)).toHaveLength(12); // the dart, these three, and phase 3's eight (pieces.test.ts names them)
     expect(h).not.toMatch(/(?:fill|stroke)="#/); // every icon is drawn in the current colour
   });
   it("renders off on the server: a 44 px toggle named Sound, the slashed shape, no word of state in its name", () => {
@@ -558,11 +558,18 @@ describe("the speaker button and its icons (Enamel §5.5, §7)", () => {
     expect(h).toMatch(/<span role="status" class="sr-only"><\/span>/); // nothing is announced until the viewer changes it
   });
   it("sits in the header on every route, before the account link or Sign in", () => {
-    for (const viewer of [null, { handle: "liz", displayName: null, role: "member" as const }]) {
+    for (const viewer of [null, { handle: "liz", displayName: null, role: "member" as const, flightColour: "plum" as const }]) {
       const h = html(createElement(AppHeader, { viewer }));
       expect(h.indexOf('data-testid="sound-toggle"')).toBeGreaterThan(h.indexOf(">Breaks<"));
       expect(h.indexOf('data-testid="sound-toggle"')).toBeLessThan(h.search(/data-testid="account-link"|Sign in/));
     }
+  });
+  it("shows the signed-in viewer's own dart in the header, and Sign in to a visitor", () => {
+    const h = html(createElement(AppHeader, { viewer: { handle: "liz", displayName: null, role: "member", flightColour: "plum" } }));
+    expect(h).toMatch(/data-testid="account-link"[^>]*>\s*<span aria-hidden="true" data-testid="avatar"/);
+    expect(h).toContain(`color:${FLIGHT_COLOURS.plum.face}`);
+    expect(h).toContain("Your account, signed in as @liz");
+    expect(html(createElement(AppHeader, { viewer: null }))).not.toContain('data-testid="avatar"');
   });
 });
 

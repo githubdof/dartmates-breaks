@@ -34,8 +34,8 @@
   html:has([data-wall]) body {
     background-color: var(--felt);
   }
-  /* The texture, on body only: html painting it too would draw it twice. */
-  html:has([data-felt]) body {
+  /* The texture, on body only: html painting it too would draw it twice. Every wall route from phase 3. */
+  html:has([data-wall]) body {
     background-image: var(--felt-tile);
   }
   /* The piping (Enamel §5.5): 3 px of the kit's light colour at the top of <main>, to both screen edges. A border-image
@@ -59,10 +59,11 @@
     outline: 2px solid var(--green);
     outline-offset: 2px;
   }
-  /* Enamel §5.5: green is under 3:1 on the felts, so the ring is cream there. Paper surfaces on the same page keep
-     green; cells keep their own ring (.bc:focus-visible, in the components layer, outranks both). */
-  html:has([data-felt]) :focus-visible { outline-color: var(--board-cream); }
-  html:has([data-felt]) :is([data-sticky-bar], dialog, .bg-card, .bg-paper) :focus-visible { outline-color: var(--green); }
+  /* Enamel §5.5: green is under 3:1 on the felts, and strips put felt on the neutral wall, so the ring is cream on
+     every wall route. Paper surfaces on the same page keep green (the tab bar is wall-2 there, so it takes cream);
+     cells keep their own ring (.bc:focus-visible, in the components layer, outranks both). */
+  html:has([data-wall]) :focus-visible { outline-color: var(--board-cream); }
+  html:has([data-wall]) :is([data-sticky-bar], dialog, .bg-card, .bg-paper):not([data-tab-bar]) :focus-visible { outline-color: var(--green); }
   dialog::backdrop {
     background: rgb(0 0 0 / 0.4);
   }
@@ -125,6 +126,32 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
   /* The result's poster line (Enamel §5.6): the h1 reads "Top spot: line 3" and the second line shows "Line 3".
      Sentence case for one letter, in CSS so the words have one source (topSpotText). */
   .poster-line::first-letter { text-transform: uppercase; }
+  /* Your avatar (Enamel §5.4): the dart on a --board-ring disc with a 1.5 px steel rim (DartAvatar sets the size). */
+  .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--board-ring); box-shadow: 0 0 0 1.5px var(--steel-hi); }
+
+  /* A strip of a host's felt (Enamel §5.6: feed cards, the landing hero, /me). data-strip names the felt (stripAttrs);
+     data-felt would repaint the whole room. Hard edges only: a gloss highlight on top, a 2 px ring edge below. The left
+     edge is the crest cut, halves until hosts pick a cut (phase 4): the kit's dark colour over its light. */
+  .strip {
+    position: relative; overflow: hidden; border-radius: var(--radius-card); padding: 12px; padding-left: 18px; color: var(--board-text);
+    background: var(--strip, var(--felt-blue)) var(--felt-tile);
+    box-shadow: inset 0 1px 0 var(--gloss), 0 2px 0 var(--board-ring);
+  }
+  .strip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: linear-gradient(var(--kit-dark) 50%, var(--kit-light) 50%); }
+  .strip > * { position: relative; }
+  a.strip { transition: transform var(--dur-unpress) var(--ease-out); }
+  a.strip:active { transform: translateY(2px); transition-duration: var(--dur-press); }
+  [data-strip="petrol"] { --strip: var(--felt-petrol); }
+  [data-strip="blue"] { --strip: var(--felt-blue); }
+  [data-strip="plum"] { --strip: var(--felt-plum); }
+  /* A stat plate (Enamel §5.6, the host profile): a cream plate, the numeral and its label on one baseline. */
+  .stat-plate { display: flex; align-items: baseline; gap: 8px; border-radius: var(--radius-plate); padding: 8px 12px 10px; background: var(--board-cream); color: var(--board-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
+  .stat-plate > span { color: var(--board-ink-2); }
+  /* The empty board (Enamel §5.6): twelve numberless slots on 1 px wire, 160 x 119. Unglazed: no frame, kit or lamp. */
+  .empty-board { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: 1px; width: 160px; height: 119px; padding: 1px; background: var(--board-steel); }
+  .empty-board i { background: var(--board-wall-2); }
+  .empty-board[data-surface="paper"] { background: var(--wire-strong); }
+  .empty-board[data-surface="paper"] i { background: var(--card); }
 }
 
 /* ---------- Board cells (Mosaic §5). Shape first: every state is a layer or a mark; the face only adds hue. ---------- */
@@ -430,36 +457,43 @@ dialog.sheet[open] > .sheet-veil { animation: fadeout var(--dur-sheet) var(--eas
   [data-celebrate] *, [data-stage], .fx-layer *, .board-glaze * { animation: none !important; }
 }
 
-/* ---------- Enamel shell on felt routes (§5.5). Phase 1 scope: html:has([data-felt]). Unlayered, because the
-   elements below carry utilities and utilities outrank every layer. ---------- */
-html:has([data-felt]) .app-header { background: var(--felt) var(--felt-tile); border-bottom-width: 0; color: var(--board-text); }
-html:has([data-felt]) .app-header a { color: var(--board-text); }
-html:has([data-felt]) .app-header button { color: var(--board-text); }
-html:has([data-felt]) .app-header nav a:not([aria-current]) { color: var(--board-text-2); }
-/* The account disc is ink: a steel rim keeps it off the felt until the dart avatar arrives (phase 3). */
-html:has([data-felt]) .app-header [data-testid="account-link"] > span[aria-hidden] { box-shadow: 0 0 0 1.5px var(--steel-hi); }
+/* ---------- Enamel shell on wall routes (§5.5). Phase 3 scope: html:has([data-wall]); on a neutral wall --felt is
+   the wall itself. Unlayered, because the elements below carry utilities and utilities outrank every layer. ---------- */
+html:has([data-wall]) .app-header { background: var(--felt) var(--felt-tile); border-bottom-width: 0; color: var(--board-text); }
+html:has([data-wall]) .app-header a { color: var(--board-text); }
+html:has([data-wall]) .app-header button { color: var(--board-text); }
+html:has([data-wall]) .app-header nav a:not([aria-current]) { color: var(--board-text-2); }
+/* The tab bar on wall routes: wall-2, cream labels; the current tab is weight 600 over a 3 px cream bar (a background
+   on the link, so the component is untouched). On paper routes it is as shipped. */
+html:has([data-wall]) [data-tab-bar] { background-color: var(--board-wall-2); border-top-color: transparent; }
+html:has([data-wall]) [data-tab-bar] a { color: var(--board-text-2); font-weight: 500; text-decoration-line: none; }
+html:has([data-wall]) [data-tab-bar] a[aria-current] { color: var(--board-text); font-weight: 600; background: linear-gradient(var(--board-cream), var(--board-cream)) center bottom 9px / 44% 3px no-repeat; }
 /* The sticky bar stays paper; its top edge is a 2 px plate edge with no change in height. */
 html:has([data-felt]) [data-sticky-bar] { border-top-color: var(--plate-edge); box-shadow: 0 -1px 0 var(--plate-edge); }
 /* Red, green and the kit's dark are 1.4 to 2.8:1 on the felts: the banner's rule gains a 1 px cream keyline each side. */
 html:has([data-felt]) .caller-banner { box-shadow: -1px 0 0 var(--board-cream), inset 1px 0 0 var(--board-cream); }
 
-/* Plates: one top highlight, one hard 2 px edge, a hard-edged gloss on the upper 46 %. */
-html:has([data-felt]) :is(.btn-primary, .btn-secondary) {
+/* Plates, on every route from phase 3 (Enamel §5.5): one top highlight, one hard 2 px edge, a hard-edged gloss on the
+   upper 46 %, a 2 px press. On paper (and inside a card, a sheet or the sticky bar on a wall route) primary is the ink
+   plate and secondary keeps its card face; on the wall outside those surfaces both are cream plates. */
+:is(.btn-primary, .btn-secondary) {
   border-radius: var(--radius-plate);
   background-image: linear-gradient(var(--gloss) 46%, transparent 46%);
   transition: transform var(--dur-unpress) var(--ease-out);
 }
 /* On an ink plate the full gloss reads as a grey slab across the label: a third of it is enough. */
-html:has([data-felt]) :is(.bg-card, .bg-paper, dialog) .btn-primary { background-image: linear-gradient(rgb(255 255 255 / .07) 46%, transparent 46%); }
-html:has([data-felt]) .btn-primary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }
-html:has([data-felt]) .btn-secondary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
-html:has([data-felt]) :is(.btn-primary, .btn-secondary):not(:is(.bg-card, .bg-paper, dialog) *) {
-  background-color: var(--board-cream); color: var(--board-ink); border-color: transparent;
+.btn-primary { background-image: linear-gradient(rgb(255 255 255 / .07) 46%, transparent 46%); }
+.btn-primary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }
+.btn-secondary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
+html:has([data-wall]) :is(.btn-primary, .btn-secondary):not(:is(.bg-card, .bg-paper, dialog) *) {
+  background-color: var(--board-cream); background-image: linear-gradient(var(--gloss) 46%, transparent 46%); color: var(--board-ink); border-color: transparent;
   box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge);
 }
-html:has([data-felt]) :is(.btn-primary, .btn-secondary):active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); transition-duration: var(--dur-press); box-shadow: inset 0 1px 0 var(--edge-hi); }
+/* A text button is never a plate; on the wall its text-ink would be black, so it takes cream there. */
+html:has([data-wall]) .btn-text:not(:is(.bg-card, .bg-paper, dialog) *) { color: var(--board-text); }
+:is(.btn-primary, .btn-secondary):active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); transition-duration: var(--dur-press); box-shadow: inset 0 1px 0 var(--edge-hi); }
 @media (prefers-reduced-motion: reduce) {
-  html:has([data-felt]) :is(.btn-primary, .btn-secondary):active { transform: none; }
+  :is(.btn-primary, .btn-secondary):active { transform: none; }
 }
 
 /* ---- The settings switch (Enamel §7): a 44 px target around a 44 x 28 track, ink on paper. On is the knob moved

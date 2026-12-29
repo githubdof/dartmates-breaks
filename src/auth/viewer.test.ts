@@ -11,7 +11,11 @@ describe("toViewer", () => {
       const email = `${u.handle}@example.com`;
       const row = await syncUser(tx, u.id, email, false);
       expect(row.email).toBe(email);
-      expect(toViewer(row)).toEqual({ id: u.id, handle: u.handle, displayName: u.handle, role: "host", email });
+      expect(toViewer(row)).toEqual({ id: u.id, handle: u.handle, displayName: u.handle, role: "host", email, flightColour: expect.stringMatching(/^(petrol|blue|plum|yellow|orange|lime|sky|pink)$/) });
     });
+  });
+  it("falls back to blue for a colour the palette does not know, and never throws", () => {
+    const row = { id: "u", role: "member", handle: null, displayName: null, ageConfirmedAt: null, bannedAt: null, email: "x@example.com", flightColour: "teal" };
+    expect(toViewer(row).flightColour).toBe("blue");
   });
 });

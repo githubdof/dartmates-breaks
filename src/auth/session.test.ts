@@ -53,6 +53,9 @@ describe("syncUser", () => {
       expect(await roleEvents(tx, fresh)).toEqual([{ payload: { from: "member", to: "admin", reason: "admin_emails" } }]);
       const plain = await makeUser(tx);
       expect((await syncUser(tx, plain.id, `${plain.handle}@example.com`, false)).role).toBe("member");
+      // The shell's avatar: the flight colour rides on the row both paths return (Enamel phase 3), the upsert of a new user...
+      expect((await syncUser(tx, fresh, `${fresh}@example.com`, true)).flightColour).toMatch(/^[a-z]+$/);
+      expect((await syncUser(tx, randomUUID(), `${randomUUID()}@example.com`, false)).flightColour).toMatch(/^[a-z]+$/);
       expect(await roleEvents(tx, plain.id)).toEqual([]);
     });
   });
@@ -69,6 +72,7 @@ describe("syncUser throttling", () => {
       await tx.execute(sql`update users set email = ${email}, last_seen_at = now() - interval '2 minutes' where id = ${u.id}`);
       const row = await syncUser(tx, u.id, email, false);
       expect(row).toMatchObject({ id: u.id, handle: u.handle, email, role: "member" });
+      expect(row.flightColour).toMatch(/^[a-z]+$/); // ...and the plain read of a fresh row, with no write
       expect(await lastSeenIsNow(tx, u.id)).toBe(false); // two minutes old: left alone
       await tx.execute(sql`update users set last_seen_at = now() - interval '10 minutes' where id = ${u.id}`);
       await syncUser(tx, u.id, email, false);

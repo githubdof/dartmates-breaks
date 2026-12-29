@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contrast, readTokens } from "@/lib/contrast";
 import { FELT_THEME_COLOR, PAPER_THEME_COLOR, WALL_THEME_COLOR, feltOf, feltViewport, wallViewport } from "./wall";
@@ -12,6 +13,14 @@ const fonts = read("./fonts.ts");
 const t = readTokens(css);
 /** `--name: value;` whatever the value (readTokens keeps `#RRGGBB` only). */
 const raw = (name: string) => css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
+/** Every .ts and .tsx under a folder, tests excluded (the walker of src/lib/feel-rules.test.ts). Paths are relative to the repo root. */
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) return files(p);
+    return /\.(ts|tsx)$/.test(p) && !/\.test\.tsx?$/.test(p) ? [p] : [];
+  });
+}
 
 describe("design tokens", () => {
   it("defines every design colour exactly", () => {
@@ -111,8 +120,9 @@ describe("Mosaic board tokens (Mosaic spec §4)", () => {
     const baseLayer = globals.slice(globals.indexOf("@layer base {"), globals.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(baseLayer).toContain("html:has([data-wall]) body");
     expect(baseLayer).not.toContain("--felt:");
-    // The texture: on body only (html and body both painting it would double it), and only on felt routes in phase 1.
-    expect(globals).toMatch(/html:has\(\[data-felt\]\) body\s*\{\s*background-image: var\(--felt-tile\);\s*\}/);
+    // The texture: on body only (html and body both painting it would double it), on every wall route from phase 3.
+    // A strip paints the tile too, through the background shorthand, so this count stays 1.
+    expect(globals).toMatch(/html:has\(\[data-wall\]\) body\s*\{\s*background-image: var\(--felt-tile\);\s*\}/);
     expect([...globals.matchAll(/background-image: var\(--felt-tile\)/g)]).toHaveLength(1);
     // The piping: at the very top of <main> (flow-root stops the first child's margin collapsing through it), no layout space.
     expect(globals).toMatch(/main\[data-felt\] \{\s*display: flow-root;\s*border-image: linear-gradient\(var\(--kit-light\) 3px, transparent 3px\) fill 0 \/ \/ 0 100vw;\s*\}/);
@@ -171,8 +181,8 @@ describe("Enamel tokens (Enamel spec §5.2)", () => {
   });
   it("maps the Enamel names through @theme inline, with the plate radius and the three Big Shoulders sizes", () => {
     for (const name of ["felt", "felt-petrol", "felt-blue", "felt-plum", "steel-hi", "pewter", "plate-edge"]) expect(css, name).toContain(`--color-${name}: var(--${name});`);
-    // Owner rulings for phase 1: cards keep their 8 px radius, and the unused --shadow-plate is not added.
-    expect(raw("radius-card")).toBe("8px"); expect(raw("radius-plate")).toBe("6px");
+    // Phase 3 (Enamel §5.2): cards and strips round to 12 px. The unused --shadow-plate is still not added (owner ruling, phase 1).
+    expect(raw("radius-card")).toBe("12px"); expect(raw("radius-plate")).toBe("6px");
     expect(css).not.toContain("--shadow-plate");
     expect(raw("text-poster")).toBe("56px"); expect(raw("text-poster--line-height")).toBe("52px");
     expect(raw("text-stat")).toBe("44px"); expect(raw("text-stat--line-height")).toBe("40px");
@@ -189,25 +199,57 @@ describe("Enamel tokens (Enamel spec §5.2)", () => {
     expect(feltViewport({ dark: "plum", light: "lime" })).toEqual({ themeColor: "#4A0E37" });
     expect(feltViewport(null)).toEqual(wallViewport);
   });
-  it("gives the header its paper look in one rule, and the felt look where a route sets data-felt", () => {
+  it("gives the header its paper look in one rule, and the felt look on every wall route", () => {
     const header = read("../components/shell/app-header.tsx");
     expect(header).toContain('className="app-header sticky top-0 z-10"');
     expect(header).not.toMatch(/bg-paper|border-wire|text-ink/);
     expect(globals).toMatch(/\.app-header \{ background-color: var\(--paper\); border-bottom: 1px solid var\(--wire\); color: var\(--ink\); \}/);
-    expect(globals).toMatch(/html:has\(\[data-felt\]\) \.app-header \{ background: var\(--felt\) var\(--felt-tile\); border-bottom-width: 0; color: var\(--board-text\); \}/);
+    expect(globals).toMatch(/html:has\(\[data-wall\]\) \.app-header \{ background: var\(--felt\) var\(--felt-tile\); border-bottom-width: 0; color: var\(--board-text\); \}/);
   });
-  it("rings focus in cream on felt and keeps green on the paper surfaces of the same page; cells keep their own ring", () => {
-    expect(globals).toContain("html:has([data-felt]) :focus-visible { outline-color: var(--board-cream); }");
-    expect(globals).toContain("html:has([data-felt]) :is([data-sticky-bar], dialog, .bg-card, .bg-paper) :focus-visible { outline-color: var(--green); }");
+  it("rings focus in cream on every wall route and keeps green on the paper surfaces of the same page; cells keep their own ring", () => {
+    expect(globals).toContain("html:has([data-wall]) :focus-visible { outline-color: var(--board-cream); }");
+    expect(globals).toContain("html:has([data-wall]) :is([data-sticky-bar], dialog, .bg-card, .bg-paper):not([data-tab-bar]) :focus-visible { outline-color: var(--green); }");
     expect(globals).toContain(".bc:focus-visible { outline: 2px solid var(--board-ink); outline-offset: 0; box-shadow: 0 0 0 4px var(--board-cream); z-index: 10; }");
   });
-  it("draws plates only on felt routes: cream on the felt, ink and card inside paper, a 2 px press", () => {
-    expect(globals).toContain("html:has([data-felt]) :is(.btn-primary, .btn-secondary):not(:is(.bg-card, .bg-paper, dialog) *)");
-    expect(globals).toContain("0 2px 0 var(--plate-edge)");
-    expect(globals).toContain("0 2px 0 var(--pewter)");
-    expect(globals).toMatch(/:active:not\(:disabled, \[aria-disabled="true"\]\) \{ transform: translateY\(2px\); transition-duration: var\(--dur-press\);/);
-    // Never unscoped in phase 1: every selector line that names a plate starts with the felt scope.
-    for (const line of globals.split("\n").filter((l) => /\.btn-(primary|secondary)/.test(l))) expect(line.trim().startsWith("html:has([data-felt])"), line).toBe(true);
+  it("restyles the tab bar on wall routes in CSS alone: wall-2, cream labels, a 3 px bar under the current tab", () => {
+    expect(globals).toContain("html:has([data-wall]) [data-tab-bar] { background-color: var(--board-wall-2); border-top-color: transparent; }");
+    expect(globals).toContain("html:has([data-wall]) [data-tab-bar] a { color: var(--board-text-2); font-weight: 500; text-decoration-line: none; }");
+    expect(globals).toMatch(/html:has\(\[data-wall\]\) \[data-tab-bar\] a\[aria-current\] \{ color: var\(--board-text\); font-weight: 600; background: linear-gradient\(var\(--board-cream\), var\(--board-cream\)\) center bottom 9px \/ 44% 3px no-repeat; \}/);
+    expect(read("../components/shell/tab-bar.tsx")).toContain('className="fixed inset-x-0 bottom-0 z-20 border-t border-wire bg-card pb-safe sm:hidden"'); // the component is untouched
+    expect(contrast(t["board-text-2"], t["board-wall-2"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["board-cream"], t["board-wall-2"])).toBeGreaterThanOrEqual(4.5);
+  });
+  it("keeps the sticky bar's edge and the banner's keyline on felt routes only", () => {
+    expect(globals).toContain("html:has([data-felt]) [data-sticky-bar] {");
+    expect(globals).toContain("html:has([data-felt]) .caller-banner {");
+  });
+  it("draws plates on every route: ink and card on paper, cream on the wall outside paper surfaces, a 2 px press", () => {
+    expect(globals).toContain(":is(.btn-primary, .btn-secondary) {\n  border-radius: var(--radius-plate);");
+    expect(globals).toContain(".btn-primary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }");
+    expect(globals).toContain(".btn-secondary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }");
+    expect(globals).toContain("html:has([data-wall]) :is(.btn-primary, .btn-secondary):not(:is(.bg-card, .bg-paper, dialog) *) {");
+    expect(globals).toContain("html:has([data-wall]) .btn-text:not(:is(.bg-card, .bg-paper, dialog) *) { color: var(--board-text); }");
+    expect(globals).toMatch(/:is\(\.btn-primary, \.btn-secondary\):active:not\(:disabled, \[aria-disabled="true"\]\) \{ transform: translateY\(2px\); transition-duration: var\(--dur-press\);/);
+    // No plate rule is scoped to a felt any more.
+    expect(globals).not.toMatch(/html:has\(\[data-felt\]\)[^{\n]*\.btn-/);
+    // The plate rules sit outside every layer, or the buttons' utilities would outrank them.
+    const unlayered = globals.slice(globals.lastIndexOf("@layer components"));
+    expect(unlayered.slice(unlayered.indexOf("\n}\n"))).toContain(".btn-primary { box-shadow:");
+  });
+  it("sets a felt on <main> only: a strip carries data-strip, so no card can repaint the room", () => {
+    const withFelt = files("src").filter((p) => !p.endsWith(".test.ts") && /data-felt=/.test(readFileSync(p, "utf8")));
+    expect(withFelt.sort()).toEqual(["src/app/b/[id]/page.tsx", "src/app/b/[id]/result/page.tsx"]); // Task 8 adds the profile
+    for (const p of withFelt) expect(readFileSync(p, "utf8").match(/<(\w+)[^<]*data-felt=/g)!.every((m) => m.startsWith("<main"))).toBe(true);
+    for (const f of ["petrol", "blue", "plum"]) expect(globals).toContain(`[data-strip="${f}"] { --strip: var(--felt-${f}); }`);
+    expect(globals).toMatch(/\.strip \{[^}]*background: var\(--strip, var\(--felt-blue\)\) var\(--felt-tile\);/);
+    expect(globals).toMatch(/\.strip::before \{[^}]*width: 6px;[^}]*linear-gradient\(var\(--kit-dark\) 50%, var\(--kit-light\) 50%\)/);
+    expect(globals).not.toMatch(/\.strip[^{]*\{[^}]*blur|\.strip[^{]*\{[^}]*\d+px \d+px [1-9]\d*px/); // hard edges only (§5.1)
+  });
+  it("reads every word on a strip and on a stat plate", () => {
+    for (const f of ["felt-petrol", "felt-blue", "felt-plum"]) expect(contrast(t["board-text-3"], t[f]), f).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["board-ink-2"], t["board-cream"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.green, t["board-cream"])).toBeGreaterThanOrEqual(4.5);   // the Ran pill on its cream chip
+    expect(contrast(t.red, t["board-cream"])).toBeGreaterThanOrEqual(4.5);     // the Cancelled pill
   });
 });
 describe("flights.ts repeats tokens.css exactly (the link preview reads no CSS variables)", () => {
