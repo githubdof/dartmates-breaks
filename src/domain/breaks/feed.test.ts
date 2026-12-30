@@ -7,7 +7,7 @@ import { claimLines, markPaid, markSent, addBonusLine } from "@/domain/lines/com
 import { draws, hostProfiles, users } from "@/db/schema";
 import type { Caller } from "@/domain/types";
 import type { Tx } from "@/db/client";
-import { listFeed, feedThumbs, feedHosts, latestRanBreak, isFeedSort, type FeedSort } from "./feed";
+import { listFeed, feedThumbs, feedHosts, latestRanBreak, ranBreaks, isFeedSort, SHORT_FEED, JUST_RAN_MAX, type FeedSort } from "./feed";
 
 const c = (u: { id: string }, role: Caller["role"] = "member"): Caller => ({ id: u.id, role, onboarded: true, banned: false });
 const claim = (tx: Tx, u: { id: string }, breakId: string, numbers: number[]) => claimLines(tx, c(u), { breakId, numbers, batchId: randomUUID() });
@@ -235,4 +235,47 @@ describe("deleted drafts (ruling 12)", () => {
       expect((await feedHosts(tx)).map((h) => h.handle)).not.toContain("feeddel");
     });
   });
+});
+
+describe("ranBreaks: the Just ran row (Enamel §5.6; Review Focus 5)", () => {
+  const ids = (rows: { breakId: string }[]) => rows.map((r) => r.breakId);
+  /** A ran break with its own host and buyer. */
+  const ranFixture = async (tx: Tx, hostId?: string) => {
+    const host = hostId ?? (await makeUser(tx, { role: "host" })).id; const buyer = await makeUser(tx);
+    await setFlight(tx, buyer.id, "pink", "slim");
+    const d = await drawnBreak(tx, { hostId: host, buyerIds: [buyer.id], lineCount: 4 });
+    return { ...d, buyerId: buyer.id };
+  };
+  /** Draws are immutable and every draw made in one transaction shares now(), so the tie-break (draw id, descending) sets the order here. */
+  const newestFirst = <T extends { drawId: string }>(rows: T[]) => [...rows].sort((x, y) => (x.drawId < y.drawId ? 1 : -1));
+  it("ranBreaks lists ran main breaks newest first, up to the limit, and latestRanBreak is its first", async () => withTx(async (tx) => {
+    const made = [await ranFixture(tx), await ranFixture(tx), await ranFixture(tx)];
+    const [c, b, a] = newestFirst(made);
+    const two = await ranBreaks(tx, { limit: 2 });
+    expect(ids(two)).toEqual([c.id, b.id]);
+    expect((await latestRanBreak(tx))?.breakId).toBe(c.id);
+    expect(two[0]).toMatchObject({ topLine: c.ranking[0], heat: 4 });
+    expect(two[0].places[0]).toEqual({ number: c.ranking[0], place: 1 });
+    expect(two[1].places).toEqual([{ number: b.ranking[0], place: 1 }]);
+    expect(two[1].cells).toHaveLength(4);
+    expect(JSON.stringify(two)).not.toMatch(NO_FLIGHT);
+    for (const id of [a.buyerId, b.buyerId, c.buyerId]) expect(JSON.stringify(two)).not.toContain(id);
+  }));
+  it("ranBreaks leaves out a voided draw, a banned host and a mini break, and keeps to one host when asked", async () => withTx(async (tx) => {
+    const host = await makeUser(tx, { role: "host" });
+    const mine = await ranFixture(tx, host.id);
+    const other = await ranFixture(tx);
+    const voided = await ranFixture(tx);
+    await tx.update(draws).set({ voidedAt: new Date(), voidedBy: host.id, voidReason: "test" }).where(eq(draws.id, voided.drawId));
+    const banned = await ranFixture(tx);
+    await tx.execute(sql`update users set banned_at = now() where id = ${banned.hostId}::uuid`);
+    const mini = await ranFixture(tx, host.id);
+    await tx.execute(sql`update breaks set kind = 'mini' where id = ${mini.id}::uuid`);
+    const all = ids(await ranBreaks(tx, { limit: 10 }));
+    expect(all.slice(0, 2)).toEqual(newestFirst([other, mine]).map((r) => r.id));
+    for (const gone of [voided, banned, mini]) expect(all).not.toContain(gone.id);
+    expect(ids(await ranBreaks(tx, { limit: 10, hostHandle: host.handle!.toUpperCase() }))).toEqual([mine.id]);
+    expect(await ranBreaks(tx, { limit: 10, hostHandle: "nobody_here_x" })).toEqual([]);
+  }));
+  it("SHORT_FEED and JUST_RAN_MAX are 4", () => expect([SHORT_FEED, JUST_RAN_MAX]).toEqual([4, 4]));
 });

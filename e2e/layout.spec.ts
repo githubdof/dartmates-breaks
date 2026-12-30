@@ -92,11 +92,11 @@ for (const [width, cols] of [[390, 8], [360, 7], [320, 6], [1024, 10]] as const)
   });
 }
 
-test("theme-color is the host's felt on a break, the wall on the other wall routes and paper elsewhere (Mosaic §8, Enamel §5.5)", async ({ browser }) => {
+test("theme-color is the host's felt on a break and on the host's profile, the wall on the other wall routes and paper elsewhere (Mosaic §8, Enamel §5.5)", async ({ browser }) => {
   const page = await anonymous(browser, 390, 664);
-  const felt: string[] = [url]; // the seeded host has the default kit: blue
+  const felt: string[] = [url, `/h/lh${run}`]; // the seeded host has the default kit: blue; the profile is a felt room from Enamel phase 3
   // Each wall route joins this list in the task that puts it on the wall (Task 8, Task 15a, Task 15b; the result page's wall theme color is checked in journey 2 by Task 13; recorded ruling 12).
-  const wall: string[] = ["/", "/breaks", `/h/lh${run}`];
+  const wall: string[] = ["/", "/breaks"];
   for (const path of felt) {
     await page.goto(path);
     await expect(page.locator('meta[name="theme-color"]'), path).toHaveAttribute("content", "#14246E");

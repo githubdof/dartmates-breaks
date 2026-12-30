@@ -144,9 +144,10 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
   [data-strip="petrol"] { --strip: var(--felt-petrol); }
   [data-strip="blue"] { --strip: var(--felt-blue); }
   [data-strip="plum"] { --strip: var(--felt-plum); }
-  /* A stat plate (Enamel §5.6, the host profile): a cream plate, the numeral and its label on one baseline. */
+  /* A stat plate (Enamel §5.6, the host profile): a cream plate, the numeral and its label on one baseline. The label is
+     16 px at 600 so it holds its own beside the 44 px numeral; it may wrap under a two-digit numeral at 320. */
   .stat-plate { display: flex; align-items: baseline; gap: 8px; border-radius: var(--radius-plate); padding: 8px 12px 10px; background: var(--board-cream); color: var(--board-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
-  .stat-plate > span { color: var(--board-ink-2); }
+  .stat-plate > span { color: var(--board-ink-2); font-weight: 600; line-height: 18px; }
   /* The empty board (Enamel §5.6): twelve numberless slots on 1 px wire, 160 x 119. Unglazed: no frame, kit or lamp. */
   .empty-board { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: 1px; width: 160px; height: 119px; padding: 1px; background: var(--board-steel); }
   .empty-board i { background: var(--board-wall-2); }
@@ -474,21 +475,25 @@ html:has([data-felt]) [data-sticky-bar] { border-top-color: var(--plate-edge); b
 html:has([data-felt]) .caller-banner { box-shadow: -1px 0 0 var(--board-cream), inset 1px 0 0 var(--board-cream); }
 
 /* Plates, on every route from phase 3 (Enamel §5.5): one top highlight, one hard 2 px edge, a hard-edged gloss on the
-   upper 46 %, a 2 px press. On paper (and inside a card, a sheet or the sticky bar on a wall route) primary is the ink
+   upper 46 % of a cream plate (a soft sheen on an ink one), a 2 px press. On paper (and inside a card, a sheet or the sticky bar on a wall route) primary is the ink
    plate and secondary keeps its card face; on the wall outside those surfaces both are cream plates. */
 :is(.btn-primary, .btn-secondary) {
   border-radius: var(--radius-plate);
   background-image: linear-gradient(var(--gloss) 46%, transparent 46%);
   transition: transform var(--dur-unpress) var(--ease-out);
 }
-/* On an ink plate the full gloss reads as a grey slab across the label: a third of it is enough. */
-.btn-primary { background-image: linear-gradient(rgb(255 255 255 / .07) 46%, transparent 46%); }
+/* On an ink plate a hard-edged gloss reads as a two-tone button once the plate is wide: a soft sheen from the top edge instead. */
+.btn-primary { background-image: linear-gradient(rgb(255 255 255 / .09), transparent 70%); }
 .btn-primary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }
 .btn-secondary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
 html:has([data-wall]) :is(.btn-primary, .btn-secondary):not(:is(.bg-card, .bg-paper, dialog) *) {
   background-color: var(--board-cream); background-image: linear-gradient(var(--gloss) 46%, transparent 46%); color: var(--board-ink); border-color: transparent;
   box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge);
 }
+/* Filter chips on the wall: the shipped selected chip is ink on a near-black wall. Selected is a cream face with ink
+   text; the others are quiet outlined chips. On paper (the ledger's sheet) they are as shipped. */
+html:has([data-wall]) .chip:not(:is(.bg-card, .bg-paper, dialog) *) { border-color: var(--board-steel); background-color: var(--board-wall-2); color: var(--board-text); }
+html:has([data-wall]) .chip[aria-checked="true"]:not(:is(.bg-card, .bg-paper, dialog) *) { border-color: var(--board-cream); background-color: var(--board-cream); color: var(--board-ink); }
 /* A text button is never a plate; on the wall its text-ink would be black, so it takes cream there. */
 html:has([data-wall]) .btn-text:not(:is(.bg-card, .bg-paper, dialog) *) { color: var(--board-text); }
 :is(.btn-primary, .btn-secondary):active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); transition-duration: var(--dur-press); box-shadow: inset 0 1px 0 var(--edge-hi); }

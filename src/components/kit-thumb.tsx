@@ -24,9 +24,11 @@ const WIRE = "0 0 0 1px var(--board-steel)";
  * The board in the host's kit at thumbnail size, under the lamp at the break's step (Mosaic §8): the feed card, the
  * landing hero and the host profile. It shares the board's pieces: kitVars, the .thumb-frame class and lampLayer (the
  * lamp is an opacity layer, so a step change can crossfade). Decorative: the caption beside it carries the words.
- * Solid faces as the link preview draws them (no hatch, no glyph, no number), and never a flight.
+ * Solid faces as the link preview draws them (no hatch, no glyph, no number), and never a flight. `glazed` lays the
+ * board's static glaze band over it (Enamel §5.6: the "Just ran" boards and the landing hero only); cells are never
+ * raised or recessed at this size.
  */
-export function KitThumb({ cells, kit, heat, size }: { cells: readonly ThumbTone[]; kit: Kit; heat: HeatStep; size: number }) {
+export function KitThumb({ cells, kit, heat, size, glazed }: { cells: readonly ThumbTone[]; kit: Kit; heat: HeatStep; size: number; glazed?: boolean }) {
   const cols = thumbColumns(cells.length);
   const cellPx = size / cols;
   return (
@@ -45,6 +47,7 @@ export function KitThumb({ cells, kit, heat, size }: { cells: readonly ThumbTone
         {Array.from({ length: thumbFillers(cells.length, cols) }, (_, i) => (
           <span key={`slot-${i}`} data-slot className="aspect-square" style={{ background: "var(--board-wall-2)" }} />
         ))}
+        {glazed && <span aria-hidden className="board-glaze"><i /></span>}
       </span>
     </span>
   );

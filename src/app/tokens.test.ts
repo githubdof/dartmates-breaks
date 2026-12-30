@@ -236,9 +236,24 @@ describe("Enamel tokens (Enamel spec §5.2)", () => {
     const unlayered = globals.slice(globals.lastIndexOf("@layer components"));
     expect(unlayered.slice(unlayered.indexOf("\n}\n"))).toContain(".btn-primary { box-shadow:");
   });
+  it("gives the ink plate a soft sheen, never a hard band across a wide button", () => {
+    // Owner ruling after Batch 1: the 46 % hard stop read as a two-tone button on "Email me a code" and "New break".
+    expect(globals).toContain(".btn-primary { background-image: linear-gradient(rgb(255 255 255 / .09), transparent 70%); }");
+    expect(globals).not.toMatch(/\.btn-primary \{ background-image: linear-gradient\([^)]*\)[^;]*46%/);
+  });
+  it("restyles the filter chips on the wall in CSS alone: a cream face when selected, a quiet outlined chip otherwise", () => {
+    // Owner ruling on Call 8: the shipped selected chip is ink on the near-black wall. Paper surfaces (the ledger's sheet) keep the shipped look.
+    expect(globals).toContain("html:has([data-wall]) .chip:not(:is(.bg-card, .bg-paper, dialog) *) { border-color: var(--board-steel); background-color: var(--board-wall-2); color: var(--board-text); }");
+    expect(globals).toContain('html:has([data-wall]) .chip[aria-checked="true"]:not(:is(.bg-card, .bg-paper, dialog) *) { border-color: var(--board-cream); background-color: var(--board-cream); color: var(--board-ink); }');
+    expect(read("../components/filter-chips.tsx")).toContain('className={`chip min-h-11 shrink-0 rounded-full border px-4 text-small font-medium ${on ? "border-ink bg-ink text-card" : "border-wire-strong bg-card text-ink"}`}');
+    expect(raw("board-text")).toBe("var(--board-cream)");
+    expect(contrast(t["board-cream"], t["board-wall-2"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["board-ink"], t["board-cream"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t["board-steel"], t["board-wall"])).toBeGreaterThanOrEqual(3);
+  });
   it("sets a felt on <main> only: a strip carries data-strip, so no card can repaint the room", () => {
     const withFelt = files("src").filter((p) => !p.endsWith(".test.ts") && /data-felt=/.test(readFileSync(p, "utf8")));
-    expect(withFelt.sort()).toEqual(["src/app/b/[id]/page.tsx", "src/app/b/[id]/result/page.tsx"]); // Task 8 adds the profile
+    expect(withFelt.sort()).toEqual(["src/app/b/[id]/page.tsx", "src/app/b/[id]/result/page.tsx", "src/app/h/[handle]/page.tsx"]);
     for (const p of withFelt) expect(readFileSync(p, "utf8").match(/<(\w+)[^<]*data-felt=/g)!.every((m) => m.startsWith("<main"))).toBe(true);
     for (const f of ["petrol", "blue", "plum"]) expect(globals).toContain(`[data-strip="${f}"] { --strip: var(--felt-${f}); }`);
     expect(globals).toMatch(/\.strip \{[^}]*background: var\(--strip, var\(--felt-blue\)\) var\(--felt-tile\);/);

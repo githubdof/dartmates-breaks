@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FeedBreak, ThumbCell } from "@/domain/breaks/feed";
 import type { PhotoSrc } from "@/photos/urls";
+import { FLIGHT_COLOURS } from "@/domain/flights";
 import { BreakCard } from "./break-card";
 
 const b: FeedBreak = {
@@ -57,4 +58,24 @@ describe("BreakCard (spec §8.1)", () => {
   });
   // Regression pin: the card link exists today; the photo must not take it over.
   it("still links the whole card to the break", () => expect(card({ photo })).toContain('href="/b/b1"'));
+  it("is a strip of its host's felt with the halves cut on its edge, and the room is never repainted", () => {
+    const h = renderToStaticMarkup(createElement(BreakCard, { b: { ...b, kit: { dark: "plum", light: "lime" } }, cells }));
+    expect(h).toMatch(/<a[^>]*class="strip [^"]*"[^>]*data-strip="plum"|<a[^>]*data-strip="plum"[^>]*class="strip /);
+    expect(h).toContain(`--kit-dark:${FLIGHT_COLOURS.plum.face}`);
+    expect(h).not.toContain("data-felt");
+    expect(h.match(/<a /g)).toHaveLength(1);
+  });
+  it("sets the count in Big Shoulders at 28 / 28 and puts the host's crest before the host line", () => {
+    const h = card({});
+    expect(h).toMatch(/class="[^"]*font-shoulders[^"]*text-count[^"]*"[^>]*>12 to go</);
+    expect(h.indexOf('data-testid="crest"')).toBeGreaterThan(-1);
+    expect(h.indexOf('data-testid="crest"')).toBeLessThan(h.indexOf("Hosted by @jim. New host."));
+    expect(h).toMatch(/data-testid="crest"[^>]*width="20"/);
+  });
+  it("says nothing about standing, badges or form (phases 4 and 5)", () => {
+    expect(card({})).not.toMatch(/Brass|Nickel|Tungsten|badge|form/i);
+  });
+  it("marks the title for the two-line clamp, so a test never keys on a class (Task 8)", () => {
+    expect(card({})).toMatch(/<span[^>]*data-clamp[^>]*>Chronos 22g</);
+  });
 });

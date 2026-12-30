@@ -143,6 +143,9 @@ test("a host profile shows public figures, the open breaks and a past count, and
   await expect(visitor.getByTestId("host-record")).toHaveText("No breaks run yet.");
   await expect(visitor.getByTestId("host-stall")).toHaveCount(0);
   await expect(visitor.getByTestId("profile-since")).toContainText("On Breaks since");
+  await expect(visitor.getByTestId("host-crest").getByTestId("crest")).toHaveAttribute("width", "64");
+  await expect(visitor.locator("main")).toHaveAttribute("data-felt", "blue");
+  await expect(visitor.getByTestId("stat-run")).toHaveCount(0); // nothing has run: the sentence stands in
   await expect(visitor.getByTestId("break-card")).toHaveCount(1);
   await expect(visitor.getByText(`Profile draft ${run}`)).toHaveCount(0);
   await expect(visitor.getByTestId("profile-past")).toHaveText("No past breaks yet.");
@@ -151,6 +154,23 @@ test("a host profile shows public figures, the open breaks and a past count, and
   // The profile is public: kit faces only, never a flight.
   await expect(visitor.locator("[data-flight]")).toHaveCount(0);
   expect((await visitor.goto("/h/nobody_here_x"))?.status()).toBe(404);
+});
+
+test("the profile and the feed hold the longest handle and title at 360 and 320 with nothing scrolling sideways", async ({ browser }) => {
+  // The longest the app allows, as layout.spec.ts builds them: a 20-character handle and a 120-character title.
+  const longHandle = `${"p".repeat(7)}${run}`;
+  expect(longHandle).toHaveLength(20);
+  const host = await as(browser, `${longHandle}@e2e.test`, "host");
+  await composeBreak(host, { title: "Taylor Chronos 24g ".repeat(7).slice(0, 120) });
+  for (const width of [360, 320]) {
+    const page = await (await browser.newContext({ viewport: { width, height: 640 } })).newPage();
+    for (const path of [`/h/${longHandle}`, `/breaks?host=${longHandle}`]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} at ${width}`).toBe(0);
+      const title = page.getByTestId("break-card").first().locator("[data-clamp]");
+      expect((await title.boundingBox())!.height, `${path} at ${width}`).toBeLessThanOrEqual(2 * 24 + 1);
+    }
+  }
 });
 
 test("the landing page leads with the newest ran break and links to the feed", async ({ browser }) => {
@@ -181,11 +201,32 @@ test("the landing page leads with the newest ran break and links to the feed", a
   // The kit board with its bull: one won cell, ringed as the top spot, and no flight anywhere.
   await expect(hero.locator('[data-tone="won"][data-place="1"]')).toHaveCount(1);
   await expect(hero.locator("[data-flight]")).toHaveCount(0);
+  // The poster headline (Enamel §5.3), and the hero on its host's felt.
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Group buys for darts gear.");
+  expect(await visitor.getByRole("heading", { level: 1 }).evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(["56px", "900"]);
+  await expect(hero).toHaveAttribute("data-strip", "blue");
+  // The 200 px board's top-spot disc keeps a cream centre inside its double ring, as the 96 and 112 px ones do.
+  const disc = await hero.locator('[data-place="1"] > span').evaluate((e) => e.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(e).borderTopWidth));
+  expect(disc).toBeGreaterThanOrEqual(1);
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await visitor.getByTestId("browse-breaks").click();
   await expect(visitor).toHaveURL(/\/breaks$/);
   // The host record counts the run and its verified draw.
   await visitor.goto(`/h/nh${run}`);
-  await expect(visitor.getByTestId("host-record")).toHaveText(/^1 break run since [A-Z][a-z]{2} \d{4}\. 1 draw verified\.$/);
+  // Two stat plates that read as sentences (Enamel §5.6); the date moved to the line under them.
+  await expect(visitor.getByTestId("stat-run")).toHaveText(/^1\s*break run$/);
+  await expect(visitor.getByTestId("stat-verified")).toHaveText(/^1\s*draw verified$/);
+  await expect(visitor.getByTestId("profile-since")).toHaveText(/^On Breaks since [A-Z][a-z]{2} \d{4}\.$/);
+  await expect(visitor.getByTestId("host-record")).toHaveCount(0);
+  // The host has one ran break and none open: the empty state sits beside a board, and "Just ran" lists that break.
+  await visitor.goto(`/breaks?host=nh${run}`);
+  await expect(visitor.getByTestId("feed-empty")).toContainText(`@nh${run} has no open breaks right now.`);
+  await expect(visitor.getByTestId("empty-board")).toBeVisible();
+  const item = visitor.getByTestId("just-ran").getByTestId("just-ran-item");
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText(`Hero ${run}`);
+  await expect(item.locator("a")).toHaveAttribute("href", `${new URL(url).pathname}/result`);
+  await expect(visitor.getByTestId("just-ran").locator("[data-flight]")).toHaveCount(0);
 });
 
 test("My lines shows what a buyer holds, reopens the pay block, and gives lines back", async ({ browser }) => {

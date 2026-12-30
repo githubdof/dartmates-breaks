@@ -10,13 +10,13 @@ import { MiniCells } from "@/components/mini-cells";
 import { BoardLegend } from "@/components/board-legend";
 import { FillBar } from "@/components/fill-bar";
 import { StatusPill } from "@/components/status-pill";
-import { Avatar } from "@/components/avatar";
 import { Banner } from "@/components/banner";
 import { Button } from "@/components/button";
 import { stripAttrs } from "@/components/strip";
 import { EmptyBoard } from "@/components/empty-board";
 import { Icon, type IconName } from "@/components/icon";
 import { DartAvatar } from "@/components/dart-avatar";
+import { StatPlates } from "@/components/host/stat-plates";
 import { Demo } from "./demo";
 
 export const metadata = { title: "Components" };
@@ -147,6 +147,12 @@ export default function ComponentsPage() {
           {[96, 112].map((size) => <KitThumb key={size} cells={thumb} kit={KIT} heat={4} size={size} />)}
         </div>
       </section>
+      <section className="-mx-4 space-y-3 px-4 py-4 sm:-mx-6 sm:px-6" style={WALL} data-testid="thumb-enamel">
+        <h2 className="text-headline font-semibold">Glazed thumbnails at 64 (Just ran) and 200 (the landing hero)</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          {[64, 200].map((size) => <KitThumb key={size} cells={thumb} kit={KIT} heat={4} size={size} glazed />)}
+        </div>
+      </section>
       <section className="-mx-4 space-y-3 px-4 py-4 sm:-mx-6 sm:px-6" style={WALL} data-testid="pieces-strips">
         <h2 className="text-headline font-semibold">Strips of a host&apos;s felt, and stat plates</h2>
         {STRIPS.map(({ kit, title }) => (
@@ -156,10 +162,8 @@ export default function ComponentsPage() {
             <p className="text-small" style={{ color: "var(--board-text-3)" }}>The quietest text a strip carries.</p>
           </div>
         ))}
-        <div className="grid grid-cols-2 gap-[10px]">
-          <p className="stat-plate"><b className="font-shoulders font-shoulders-black text-stat">7</b> <span className="text-small">breaks run</span></p>
-          <p className="stat-plate"><b className="font-shoulders font-shoulders-black text-stat">1</b> <span className="text-small">draw verified</span></p>
-        </div>
+        <StatPlates breaksRun={7} drawsVerified={1} />
+        <StatPlates breaksRun={41} drawsVerified={40} />
       </section>
       <section className="space-y-3" data-testid="pieces-empty-board">
         <h2 className="text-headline font-semibold">The empty board, on the wall and on paper</h2>
@@ -210,7 +214,6 @@ export default function ComponentsPage() {
       <section className="space-y-2">
         <FillBar total={50} paid={19} taken={12} />
         <div className="flex flex-wrap gap-2">{["draft", "open", "filled", "drawing", "drawn", "cancelled"].map((s) => <StatusPill key={s} status={s} />)}</div>
-        <div className="flex items-center gap-2"><Avatar name="Jim" /><Avatar name={null} size={44} /></div>
       </section>
       <section className="space-y-2">
         <Banner>Neutral banner.</Banner>
