@@ -216,6 +216,8 @@ nudges a host who has not.
 
 > Superseded by Enamel (2026-12-09), phase 1: the 20 × 10 px swatch is replaced by the halves crest, 20 px before "Hosted by" and 32 px on the result page (`2026-12-09-game-feel-design.md` §5.4).
 
+> Superseded by Enamel (2026-12-09), phase 3: the crest also stands on feed strips (20 px), on the host profile (64 px, in place of the initial disc) and on `/host` (32 px); the header is the opaque felt or wall with a cream wordmark on every wall route, with the viewer's dart avatar; on the link preview (§6) the 40 × 20 swatch beside "Hosted by" is a 40 px halves crest and the background is the host's felt, not the wall (`2026-12-09-game-feel-design.md` §5.4, §5.5, §5.6).
+
 ### Type
 
 Barlow 400/500/600 for body and Barlow Condensed 600 for cell numbers (unchanged), plus **Big Shoulders
@@ -569,6 +571,8 @@ the in-app browser never flashes white.
 
 > Superseded by Enamel (2026-12-09), phase 2: "sheets … no new motion" no longer holds. Every sheet and toast rises 8 px over `--dur-sheet` (a sheet still closes at once); the result page gains a sound plate beside Replay, with Share in the same row, and Replay reads "Replay"; every route gains the header's speaker button and the footer's "Sound and vibration" link. `/host` and the ledger keep their layout and load no fx layer and no confetti (`2026-12-09-game-feel-design.md` §5.6, §6.2, §7).
 
+> Superseded by Enamel (2026-12-09), phase 3: `/h/{handle}` is no longer on the neutral wall: it takes its host's felt, with a 64 px crest and two stat plates in place of the kit board and the record sentence. `/me` is no longer paper with no kit: it is a wall route (`theme-color` `#17161A`) and each break is a strip of its host's felt, with the viewer's own cells and nobody else's. Feed cards and the landing hero are strips of their host's felt, and a short feed shows a "Just ran" row. `/host`, the ledger and sheets are no longer "unchanged": they stay paper with the same layout and gain plate buttons, the crest on `/host` and a raised mark before the ledger's Paid word. The result says how long after the board closed the draw ran (`2026-12-09-game-feel-design.md` §4, §5.5, §5.6).
+
 Wall routes, each with the `--board-wall` page background on `html` and `body` (so overscroll never shows
 paper) and `theme-color` set to the `--board-wall` value through a route `viewport` export: `/b/{id}`,
 `/b/{id}/result`, `/breaks`, `/`, `/h/{handle}`, and the link preview. Every other route keeps `--paper` and
@@ -630,6 +634,8 @@ the `--paper` value as `theme-color` (`/host`, `/me`, `/account`, `/host/new`, s
 ## 9. Game structure (records, not rewards)
 
 > Superseded by Enamel (2026-12-09), phase 2: the ledger named below gains one thing, the answer to the host's own Paid tap: one `tick` and one 10 ms buzz, called first in the click handler and never awaited, with the row changing when the action answers, as shipped. Nothing celebrates on a host surface. The structure itself (the records below) is not changed by phase 2 (`2026-12-09-game-feel-design.md` §3 K8, §6.2).
+
+> Superseded by Enamel (2026-12-09), phase 3: on `/h/{handle}` the host record sentence is two stat plates (breaks run, draws verified) once a break has run, over "On Breaks since Dec 2026." and the stall line; "No breaks run yet." and the ledger header's sentence stay. `/me` is no longer a plain history only: current breaks are strips of their host's felt, above the history. Still no totals of lines, money or wins (`2026-12-09-game-feel-design.md` §4, §5.6).
 
 - The checkout count "12 to go" in the bar, the feed card, the link-preview caption and anywhere else a count
   appears. "19 of 50 left" is retired.

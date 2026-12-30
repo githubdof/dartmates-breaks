@@ -192,7 +192,8 @@ material covers the board, the crest, the badges and the buttons.
 - **Gloss rule (ruling).** A hard-edged gloss highlight is drawn only on things 24 px and larger (crests,
   badges, plate buttons) and once across a closed board. Cells never carry their own gloss: fifty 44 px
   triangles beside the hatch read as noise, and a shine on every paid cell nears slot-machine polish.
-- **Felt.** One 64 × 64 `feTurbulence` SVG tile as a CSS data URI (about 1 KB, its 6 % alpha baked in), set as
+- **Felt.** One 128 × 128 `feTurbulence` SVG tile as a CSS data URI (`--felt-tile`, under 1 KB, its alpha baked in by
+  the filter's own table rather than one flat value), set as
   `background-image` in the same `body` rule that paints `background-color: var(--felt)`. `html` and `body`
   paint the page (the 600 px `<main>` does not), so it covers the viewport and overscroll. No pseudo-element,
   no JS.
@@ -213,7 +214,7 @@ mirrored in `flights.ts` `TOKENS` where the OG route needs them. Contrast comput
 | `--pewter` | `#4A4D54` | Rims and icons on cream and paper | 7.9 on cream, 7.8 on paper |
 | `--gloss` / `--gloss-full` | `rgb(255 255 255 / .20)` / `rgb(255 255 255 / .10)` | Gloss on pins and plates / the board glaze | cream on the darkest flight face under the glaze 5.4 |
 | `--edge-hi` / `--edge-lo` / `--plate-edge` | `rgb(255 255 255 / .35)` / `rgb(0 0 0 / .22)` / `#D9D2C2` | Highlight; hard edge; bottom edge of cream plates | decorative |
-| `--radius-card`; `--radius-plate`, `--shadow-plate` | 8 → 12 px (unpinned today); 6 px, `0 2px 0 var(--edge-lo)` | Cards and strips; plate buttons, stat plates | n/a |
+| `--radius-card`; `--radius-plate` | 8 → 12 px in phase 3 (pinned in `tokens.test.ts`, re-pinned then); 6 px. No `--shadow-plate` token exists (owner ruling, phase 1; `tokens.test.ts` pins its absence): plates write `0 2px 0 var(--plate-edge)` or `var(--pewter)` out | Cards and strips; plate buttons, stat plates | n/a |
 | `--text-poster`, `--text-stat`, `--text-count` | 56 / 52, 44 / 40, 28 / 28 | Big Shoulders sizes (§5.3) | n/a |
 | `--dur-fly`, `--dur-pop`, `--dur-glaze`, `--dur-ring`, `--dur-kick`, `--dur-sheet`, `--dur-lamp-hit` | 180, 120, 480, 320, 140, 200, 120 ms | §6; added to `MOTION` as `fly`, `pop`, `glaze`, `ring`, `kick`, `sheet`, `lampHit` | n/a |
 
@@ -235,7 +236,8 @@ page; sentence case; never on buttons or labels. Cell numbers stay Barlow Conden
 - **The crest.** A round two-enamel pin from the kit's dark and light colour and a free **cut**: halves,
   quarters, hoops, sash, chevron or pinstripe (15 kits × 6 cuts = 90 crests, all open from day one). Sizes
   20, 32 and 64 px; steel rim; gloss at 32 and 64. It replaces the kit swatch, and from phase 3 the black
-  initial disc on `/h/{handle}`, and appears on feed cards, the `/host` title row and the link preview.
+  initial disc on `/h/{handle}`, and appears on feed cards, the `/host` title row (read from the first row of
+  `listHostBreaks`, so `/host` runs no extra query and a host with no break sees none) and the link preview.
   Phases 1 to 3 draw every crest as halves. The cut needs `host_profiles.kit_cut` (migration 0006, phase
   4), when hosts pick it on `/account` beside the kit (six 44 px radios).
 - **Your avatar is your flight** (phase 3), on a `--board-ring` disc, in the header, on `/me` and
@@ -382,8 +384,8 @@ Other screens, briefly:
 
 - **Host profile** (phase 3; standing, collar, season sheet and badge rail in phase 5). A felt banner with the
   64 px crest and the handle at 40 / 40; two cream stat plates (breaks run, draws verified; numerals in
-  `--text-stat`, 14 px labels); "Hosting since Dec 2026." and the stall line in full-contrast text; open
-  breaks.
+  `--text-stat`, 14 px labels); "On Breaks since Dec 2026." (the month the account was made: no date of becoming a
+  host is stored) and the stall line in full-contrast text; open breaks.
 - **Host surfaces** (`/host`, ledger, sheets, composer, `/account`; phase 3): paper, same layout. In the
   ledger the state word "Paid" gains a 16 px raised mini cell, so it stops reading as the black Paid action.
 - **Empty states** (phase 3). Never a sentence alone on the wall: a 160 px unglazed, numberless 4 × 3 board in
@@ -713,7 +715,7 @@ feel layer cannot, so phase 2 carries the rise.
 | `e2e/layout.spec.ts`, **the one deliberate change to it** | 1 | The legend row is 8 + 20 at 390 (minis 16 → 20); the assertions that the legend, the "You have" line and the board sit above the bar must still hold with it. `theme-color` on `/b/{id}` expects the seeded host's felt, not `#17161A` |
 | `e2e/journey-2.spec.ts` | 1 | Its result-page `theme-color` line expects the seeded host's felt; phase 2 adds the allow-list assertion of §9 row 8 |
 | `e2e/layout.spec.ts` theme-color | 3 | `/h/{h}` expects the host's felt; `/me` expects `#17161A` (was `#F6F5F1`) |
-| `og.test.ts` and OG snapshots | 3 | `OgModel.kit` gains `cut` (halves until phase 4); snapshots re-recorded once, for felt and crest only |
+| `og.test.ts`, `og/image.test.ts` | 3 | `OgModel.kit` gains `cut` (halves until phase 4). There are no PNG snapshots (the renderer's bytes differ across platforms): the model and the element tree are asserted, for felt and crest only |
 | `copy-audit.test.ts` | 2 | Additions 24 to 27 in §9. No rule removed or loosened |
 | `lines/commands` tests | 1 | `line.released` payloads carry `ownerId` in `releaseLine` and `releaseForBuyer` |
 | `migrations.test.ts`, `schema.test.ts` | 4 | 0006, its CHECK lists and the backfill |
