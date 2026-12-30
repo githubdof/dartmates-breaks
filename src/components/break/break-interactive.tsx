@@ -10,10 +10,12 @@ import type { BreakStatus } from "@/components/status-word";
 import { claim, claimNextAction, claimRandomAction, claimRest } from "@/app/b/[id]/actions";
 import { Grid, type BoardCell } from "@/components/grid/grid";
 import { nextFocusIndex } from "@/components/grid/layout";
-import { countMoment, heldLegendFlight, landingTimes, momentAnnouncements, paySheetDelay, type PendingClaim } from "@/components/grid/board-moments";
+import { claimShow, heldLegendFlight, momentAnnouncements, paidShow, paySheetDelay, type PendingClaim } from "@/components/grid/board-moments";
 import { BoardLegend } from "@/components/board-legend";
 import { useBoardMoments } from "@/components/grid/use-board-moments";
-import { prefersReducedMotion } from "@/lib/motion";
+import { MOTION, prefersReducedMotion } from "@/lib/motion";
+import { feel, type FeelEvent } from "@/lib/feel";
+import { useFx } from "@/components/fx/use-fx";
 import { CallerBanner } from "./caller-banner";
 import { BOARD_FULL_CALL, boardFullAnnouncement, drawStartAnnouncement, drawStartCall, fullBoardKey, withCall } from "./caller-copy";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -24,7 +26,7 @@ import { LineList } from "./line-list";
 import type { PhotoSrc } from "@/photos/urls";
 import { PaySheet } from "./pay-sheet";
 import { nextPendingOwe, owedAfterClaim } from "./pay-copy";
-import { barCheckout, barShown, claimBar, failureNote, limitText, sentNote } from "./claim-bar-state";
+import { barCheckout, barPill, barShown, claimBar, failureNote, limitText, sentNote } from "./claim-bar-state";
 import { toGoText } from "./frame-copy";
 import { cellNote, isRepeat, isSelectable, loginHref, onboardingHref, claimAnnouncement, reconcileSelection, selectionAnnouncement, takenAnnouncement, toggleSelection } from "./selection";
 import { useAutoRefresh } from "./use-auto-refresh";
@@ -43,6 +45,8 @@ export type BreakInteractiveProps = {
   shareUrl: string;
   /** The "You have …" line: under the legend, inside the 390 × 664 budget (Mosaic §8). */
   underBoard?: React.ReactNode;
+  /** The Share button, on the same row as Grid | List. */
+  share?: React.ReactNode;
   /** The legend's flight: the viewer's own (recorded ruling 20). The island draws the legend, so it follows the held board. */
   legendFlight: Flight | null;
   /** The break's lead photo for the pay sheet's header; null when it has none. */
@@ -88,6 +92,9 @@ export function BreakInteractive(p: BreakInteractiveProps) {
     return { selected: r.selected, note: dropped.filter(Boolean).join(" ") || null };
   });
   const [selected, setSelected] = useState<number[]>(initial.selected);
+  // The cell the viewer just selected by a tap: its brackets pop once (Enamel §6.2). Never the restored ?pick=.
+  const [popped, setPopped] = useState<number | null>(null);
+  const fx = useFx();
   const [struck, setStruck] = useState<number[]>([]);
   // The claim in flight, recorded before the action is called (useClaim's onStart), so its flights drop whichever lands
   // first: the refreshed props or the answer (recorded ruling 34). Null once its lines landed, or when it was refused.
@@ -131,6 +138,15 @@ export function BreakInteractive(p: BreakInteractiveProps) {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [count, setCount] = useState(1);
   const gridWrap = useRef<HTMLDivElement>(null);
+  // Where the claim button was when it was tapped: the dart leaves from there, and the button is gone by the time the
+  // claim answers (finish() clears the selection, so the bar has already changed).
+  const claimFrom = useRef<DOMRect | null>(null);
+  // The trusted event of the viewer's last claim tap, and whether a claim of theirs is being answered right now. A
+  // sniped line buzzes only when both hold (L2): the strike is then the answer to that tap. `answering` is written
+  // after every commit (the passive effect below the claimer), so the layout effect that plays a run still reads true
+  // in the commit where the claim's own refresh lands, and false for a strike the 20 s refresh brings.
+  const tap = useRef<FeelEvent | undefined>(undefined);
+  const answering = useRef(false);
   // The grid's single roving tab stop; null lets the grid choose (first selected, then first open).
   const [focusNumber, setFocusNumber] = useState<number | null>(null);
   // Closing the sheet hands focus back to the bar (effect below).
@@ -163,7 +179,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
       pay.setPendingOwe((prev) => nextPendingOwe(p.owe ?? prev, r.data.got, p.priceCents));
       // The claim is committed; the pay step opens at the last landing or at 400 ms, whichever comes first.
       if (sheetTimer.current !== null) window.clearTimeout(sheetTimer.current);
-      const wait = paySheetDelay(r.data.got.length, prefersReducedMotion());
+      const wait = paySheetDelay(r.data.got.length, prefersReducedMotion(), requested.length > 0);
       if (wait === 0) pay.show();
       else sheetTimer.current = window.setTimeout(() => { sheetTimer.current = null; pay.show(); }, wait);
       return;
@@ -196,6 +212,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
     },
   });
   const pending = claimer.pending || pay.pending;
+  useEffect(() => { answering.current = claimer.pending; });
   // What the checkout count shows: the server's open count, plus the claimed lines whose flights have not landed yet.
   const shownOpen = p.counts.open + landing;
 
@@ -260,18 +277,42 @@ export function BreakInteractive(p: BreakInteractiveProps) {
   // The checkout count drops by one per landing: set as the run starts, while rendering, so the count never shows the
   // lower number first. Keyed on the run (`played`), not on the map shown: a kept map (a non-moving change mid-landing)
   // never restarts it. The timers that count it down are the run's effect.
+  // What this run of the board's moments shows for the viewer's claim (claimShow decides; this only carries it out).
+  const show = claimShow([...board.played].flatMap(([n, m]) => (m === "drop" ? [n] : [])), board.staged, prefersReducedMotion());
   const [landingRun, setLandingRun] = useState(board.played);
   if (landingRun !== board.played) {
     setLandingRun(board.played);
-    const drops = countMoment(board.played, "drop");
-    setLanding(drops === 0 || prefersReducedMotion() ? 0 : landingTimes(drops).length);
+    // Staged: one per landing. Not staged (the server picked the lines) or reduced motion: in one step (K4).
+    setLanding(show?.landings[0] ? show.landings.length : 0);
   }
-  useLayoutEffect(() => {
-    const drops = countMoment(board.played, "drop");
-    if (drops === 0 || prefersReducedMotion()) return;
-    const ids = landingTimes(drops).map((t) => window.setTimeout(() => setLanding((n) => Math.max(0, n - 1)), t));
-    return () => ids.forEach((id) => window.clearTimeout(id));
-  }, [board.played]);
+  // The claim lands (Enamel §6.2). Lines the viewer chose: one dart from where the claim button was to the lowest line,
+  // one whoosh, one thud at the first landing, whatever the count (P5). Lines the server picked: no dart, no whoosh,
+  // one thud at once (K4). The thud carries no event, so it never vibrates: the claim's one buzz was at the tap.
+  const playRun = useEffectEvent(() => {
+    // Sniped (Enamel §6.2): one clack per run, whatever the count. The 30, 40, 30 buzz only as the answer to the
+    // viewer's own claim tap; a strike that someone else's claim brings by refresh makes sound only.
+    if ([...board.played.values()].includes("sniped")) {
+      if (answering.current) feel("sniped", tap.current);
+      else feel("sniped");
+    }
+    const ids: number[] = [];
+    // Paid, your lines (Enamel §6.2): one check mark from the Hosted by line to the lowest of them and one ting as it
+    // arrives, whatever the count (P5). No event: the host did it, so nothing vibrates (L2).
+    const paid = paidShow(board.played, p.cells);
+    if (paid) {
+      fx.now()?.paid(gridWrap.current, paid.markTo);
+      if (prefersReducedMotion()) feel("ting");
+      else ids.push(window.setTimeout(() => feel("ting"), MOTION.fly));
+    }
+    if (show) {
+      if (show.dartTo !== null) fx.now()?.claim(claimFrom.current, gridWrap.current, show.dartTo);
+      if (show.whoosh) feel("whoosh");
+      if (!show.landings[0]) feel("thud");
+      else show.landings.forEach((t, i) => ids.push(window.setTimeout(() => { if (i === 0) feel("thud"); setLanding((n) => Math.max(0, n - 1)); }, t)));
+    }
+    return () => ids.forEach((id) => window.clearTimeout(id)); // no thud or ting outlives the run or the page
+  });
+  useLayoutEffect(() => playRun(), [board.played]);
 
   // Board fills (Mosaic §7): "Board's full. Game on." drops in once per viewer per break, then shows still.
   useLayoutEffect(() => {
@@ -287,14 +328,19 @@ export function BreakInteractive(p: BreakInteractiveProps) {
     }
     // The viewer's memory, read and marked above, decides the moment and its call: the decision is state, the call is
     // the live region's. Both are set here, once per break, because nothing else sees the read.
-    setFullSeen({ breakId: p.breakId, play: !seen && !prefersReducedMotion() });
+    const play = !seen && !prefersReducedMotion();
+    setFullSeen({ breakId: p.breakId, play });
     if (!seen) {
+      // Enamel §6.2: one cheer, and (unless motion is reduced) the glaze pass and confetti once the fx layer is here.
+      // The same for every viewer: the layer is given the board and nothing else. No event, so no vibration (L2).
+      feel("cheer");
+      if (play) void fx.ready().then((f) => f?.filled(gridWrap.current));
       const call = boardFullAnnouncement(p.hostName);
       fullCall.current = call;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the live region announces what the once-per-viewer read decided; nothing else sees the read
       say(call);
     }
-  }, [p.status, p.breakId, p.hostName]);
+  }, [p.status, p.breakId, p.hostName, fx]);
 
   // Draw starts (Mosaic §7): "Jim is stepping up to the oche." It drops in only when the draw starts while this page
   // is open (animate on change, never on mount); a later visit shows it still. No pulse, no ambient motion. A layout
@@ -307,6 +353,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
     lastStatus.current = p.status;
     if (p.status !== "drawing" || was === "drawing") return;
     setDrawPlay(!prefersReducedMotion());
+    feel("step"); // the host stepped up, not the viewer: sound only (L2)
     const call = drawStartAnnouncement(p.hostName);
     fullCall.current = call;
     say(call);
@@ -331,7 +378,8 @@ export function BreakInteractive(p: BreakInteractiveProps) {
 
   const bar = claimBar({
     status: p.status, signedIn: p.signedIn, claimMode: p.claimMode, selected, priceCents: p.priceCents, openCount: p.counts.open,
-    allowance: p.allowance, owe: p.owe, justSent, hostName: p.hostName, payee: p.payee, closedDaysAgo: p.closedDaysAgo,
+    // What the pay step shows as owed: the server's owe, or the provisional one a claim's answer set until it lands.
+    allowance: p.allowance, owe: pay.owe, justSent, hostName: p.hostName, payee: p.payee, closedDaysAgo: p.closedDaysAgo,
     viewerIsHost: p.viewerIsHost,
   });
   // Closing the sheet hands focus back to the bar. The Sheet does it itself, but if the claim is still resolving it
@@ -366,16 +414,24 @@ export function BreakInteractive(p: BreakInteractiveProps) {
     setTapNote({ text, top: r.bottom - w.top + 4, left: Math.max(0, Math.min(r.left - w.left, w.width - 220)) });
   };
 
-  const onPress = (n: number) => {
+  // A refused tap (Enamel §6.2): the viewer asked for a line and could not have it. One clack, one shake of that cell.
+  const refuse = (e: React.MouseEvent<HTMLButtonElement>) => { feel("clack", e); fx.now()?.shake(e.currentTarget); };
+  const onPress = (n: number, e: React.MouseEvent<HTMLButtonElement>) => {
     const c = cells.find((x) => x.number === n);
     if (!c) return;
     setFocusNumber(n); // the tab stop follows the last cell touched
     // Bonus and reserved lines are never selectable; a selected line can always be deselected.
-    if (!selected.includes(n) && !isSelectable(c)) { showCellNote(c); return; }
+    if (!selected.includes(n) && !isSelectable(c)) {
+      // Someone else's line on a board that can be picked from is a refusal; your own, a bonus or a reserved line is not.
+      if (canPick && !c.mine && !c.bonus && c.state !== "reserved") refuse(e);
+      showCellNote(c);
+      return;
+    }
     if (!canPick) return;
     setTapNote(null);
     const r = toggleSelection(selected, c, p.allowance.remaining);
     if (r.blocked) {
+      refuse(e);
       const text = limitText(p.allowance);
       setNote(text);
       say(text);
@@ -385,25 +441,35 @@ export function BreakInteractive(p: BreakInteractiveProps) {
     setStruck([]);
     setOutcome(null);
     setSelected(r.next);
+    setPopped(r.next.includes(n) ? n : null);
+    feel("tick", e); // each tap that changes the selection is its own gesture: one tick, on or off (P5)
     // A changed request is a new batch: the kept id only ever retries the same request after a thrown action.
     claimer.newBatch();
     say(selectionAnnouncement(r.next.length, p.priceCents));
   };
 
-  const onClaim = () => { const numbers = selected; claimer.run(numbers, (id) => claim(p.breakId, numbers, id)); };
-  const onStep = () => {
+  // Every claim tap, first: one 16 ms buzz, whatever the count and whoever picks the lines (P5).
+  const tapped = (e: React.MouseEvent<HTMLButtonElement>) => {
+    feel("claim", e);
+    tap.current = e;
+    claimFrom.current = e.currentTarget.getBoundingClientRect();
+  };
+  const onClaim = (e: React.MouseEvent<HTMLButtonElement>) => { tapped(e); const numbers = selected; claimer.run(numbers, (id) => claim(p.breakId, numbers, id)); };
+  const onStep = (e: React.MouseEvent<HTMLButtonElement>) => {
+    tapped(e);
     if (bar.kind !== "idle" || !bar.stepper) return;
     const action = bar.stepper.action;
     const n = stepCount;
     claimer.run([], (id) => (action === "next" ? claimNextAction(p.breakId, n, id) : claimRandomAction(p.breakId, n, id)));
   };
-  const onLast = () => {
+  const onLast = (e: React.MouseEvent<HTMLButtonElement>) => {
+    tapped(e);
     if (bar.kind !== "idle" || bar.lastN === null) return;
     const expected = bar.lastN; // the N on the button: the server refuses if the open count moved since
     const open = cells.filter((c) => c.state === "open" && !c.bonus).map((c) => c.number);
     claimer.run(open, (id) => claimRest(p.breakId, id, expected));
   };
-  const onRetry = (n: number) => { pay.setError(null); claimer.run([], (id) => claimRandomAction(p.breakId, n, id)); };
+  const onRetry = (n: number, e: React.MouseEvent<HTMLButtonElement>) => { tapped(e); pay.setError(null); claimer.run([], (id) => claimRandomAction(p.breakId, n, id)); };
 
   const onGridKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-cell]"));
@@ -425,7 +491,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
       {/* Only when the bar renders: an idle host with nothing to do gets no bar, and the link would go nowhere. */}
       {barShown(bar) && <a href="#claim-bar" className="sr-only focus:not-sr-only focus:inline-flex focus:min-h-11 focus:items-center focus:px-2 focus:text-small focus:text-[var(--board-text)] focus:underline">Skip to claim bar</a>}
       {/* 12 px gap, then the 12 px frame drawn into it (Mosaic §8 budget). */}
-      <div ref={gridWrap} className="relative mt-6">
+      <div ref={gridWrap} data-staged={board.staged || undefined} className="relative mt-6">
         {view === "grid" ? (
           <Grid
             // While the viewer's own last lines drain, the member-view board is held (spec §7 Release).
@@ -443,6 +509,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
             disabledOpen={selected.length >= p.allowance.remaining}
             readOnly={!canPick}
             onPress={onPress}
+            popped={popped}
             onKeyDown={onGridKey}
             focusNumber={focusNumber}
           />
@@ -468,10 +535,12 @@ export function BreakInteractive(p: BreakInteractiveProps) {
       <div className="mt-5">
         <BoardLegend view={board.held ? board.held.view : p.boardView} flight={(board.held && heldLegendFlight(board.from)) || p.legendFlight} kit={p.kit} />
       </div>
-      {p.underBoard}
-      {/* Grid | List stands (first design §5.4); the budget has no row for it above the board, so it sits here (recorded ruling 23). */}
-      <div className="mt-3 flex min-h-11 items-center justify-end">
-        <SegmentedControl label="Show lines as" value={view} onChange={setView} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} />
+      {/* One row under the legend (Enamel §13): "You have …" left, Grid | List and Share right, top-aligned, so a long
+          line wraps beside the controls. */}
+      <div className="mt-1 flex items-start gap-3">
+        <div className="min-w-0 flex-1">{p.underBoard}</div>
+        <SegmentedControl label="Show lines as" value={view} onChange={(v) => { setView(v); setPopped(null); }} options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]} />
+        {p.share}
       </div>
       {note && <p className="mt-2 inline-block rounded bg-[var(--board-cream)] px-2 py-1 text-small text-red" data-testid="bar-note">{note}</p>}
       <p role="status" aria-live="polite" className="sr-only"><span key={announce.n}>{announce.text}</span></p>
@@ -480,6 +549,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
         bar={bar}
         status={p.status}
         toGo={barCheckout({ status: p.status, openCount: shownOpen })}
+        pill={barPill({ status: p.status, openCount: shownOpen })}
         pending={pending}
         count={stepCount}
         onCount={(n) => { setCount(n); claimer.newBatch(); }}
@@ -487,7 +557,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
         signInHref={loginHref(p.breakId, selected)}
         onStep={onStep}
         onLast={onLast}
-        onSent={() => pay.markSent()}
+        onSent={(e) => { feel("sent", e); pay.markSent(); }}
         onOweTap={() => { setOutcome(null); pay.show(); }}
         resultHref={`/b/${p.breakId}/result`}
       />
@@ -507,6 +577,7 @@ export function BreakInteractive(p: BreakInteractiveProps) {
         retryMax={retryMax}
         onRetry={onRetry}
         onSent={pay.markSent}
+        onSentTap={(e) => feel("sent", e)}
         onGaveBack={() => pay.setPendingOwe(null)}
         payWithin={p.payWithin}
         flightLine={flightLine}

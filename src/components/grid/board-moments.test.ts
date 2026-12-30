@@ -3,7 +3,7 @@ import type { GridCell } from "@/domain/breaks/grid";
 import { MOTION } from "@/lib/motion";
 import {
   boardMoments, countMoment, drainCells, ghostsFrom, heldLegendFlight, landedClaim, landingTimes, longestMoment, MOMENT_CLEAR_MS, momentAnnouncements, momentOrder,
-  paySheetDelay, SNIPED_CAP, stepMoments, type BoardSnap, type MomentState,
+  claimShow, paidShow, paySheetDelay, SNIPED_CAP, stepMoments, type BoardSnap, type MomentState,
 } from "./board-moments";
 import type { CellMoment } from "./cell-moments";
 import { momentAttrs } from "./moment-attrs";
@@ -13,7 +13,7 @@ const LIME = { colour: "lime", shape: "standard" } as const;
 const cell = (number: number, o: Partial<GridCell> = {}): GridCell => ({ number, state: "open", mine: false, overdue: false, bonus: false, holder: null, flight: null, ...o });
 const board = (n: number, f: (c: GridCell) => Partial<GridCell> = () => ({})) => Array.from({ length: n }, (_, i) => { const c = cell(i + 1); return { ...c, ...f(c) }; });
 const snap = (cells: readonly GridCell[], o: Partial<BoardSnap> = {}): BoardSnap => ({ cells, view: "member", struck: [], selected: [], ...o });
-const fresh = (s: BoardSnap): MomentState => { const none = new Map<number, CellMoment>(); return { snap: s, moments: none, from: new Map(), landed: [], played: none, held: null }; };
+const fresh = (s: BoardSnap): MomentState => { const none = new Map<number, CellMoment>(); return { snap: s, moments: none, from: new Map(), landed: [], played: none, held: null, staged: false }; };
 const moving = (m: ReadonlyMap<number, CellMoment>) => [...m].filter(([, x]) => x !== "still").sort(([a], [b]) => a - b);
 
 describe("boardMoments: cellMoments over the server's cells", () => {
@@ -96,23 +96,62 @@ describe("the pending claim: the drop never depends on render order (recorded ru
   });
 });
 
-describe("the claim's timing (§7 Claim commits)", () => {
-  it("lands the flights 50 ms apart, at most 5, each at the end of its drop", () => {
-    expect(landingTimes(3)).toEqual([160, 210, 260]);
-    expect(landingTimes(9)).toEqual([160, 210, 260, 310, 360]);
+describe("the claim's timing (Enamel §4, §6.2)", () => {
+  it("sets chosen cells at 180 + 50 × i ms, at most 5: the flight replaces the 160 ms drop", () => {
+    expect(landingTimes(3)).toEqual([180, 230, 280]);
+    expect(landingTimes(9)).toEqual([180, 230, 280, 330, 380]);
     expect(landingTimes(0)).toEqual([]);
   });
-  it("opens the pay sheet at the last landing or at 400 ms, whichever comes first; at once under reduced motion", () => {
-    expect(paySheetDelay(1, false)).toBe(160);
-    expect(paySheetDelay(5, false)).toBe(360);
-    expect(paySheetDelay(12, false)).toBe(360);
-    expect(paySheetDelay(0, false)).toBe(0);
-    expect(paySheetDelay(4, true)).toBe(0);
-    for (let n = 0; n < 60; n++) expect(paySheetDelay(n, false)).toBeLessThanOrEqual(400);
+  it("sets a random claim's cells at equal times: no stagger (K4)", () => {
+    expect(landingTimes(3, false)).toEqual([0, 0, 0]);
+    expect(landingTimes(9, false)).toEqual([0, 0, 0, 0, 0]);
+  });
+  it("opens the pay sheet at the last landing or at 400 ms; after the set for a random claim; at once under reduced motion", () => {
+    expect(paySheetDelay(1, false)).toBe(180);
+    expect(paySheetDelay(5, false)).toBe(380);
+    expect(paySheetDelay(12, false)).toBe(380);
+    expect(paySheetDelay(3, false, false)).toBe(MOTION.squash + MOTION.settle);
+    expect(paySheetDelay(0, false)).toBe(0); expect(paySheetDelay(0, false, false)).toBe(0);
+    expect(paySheetDelay(4, true)).toBe(0); expect(paySheetDelay(4, true, false)).toBe(0);
+    for (let n = 0; n < 60; n++) for (const s of [true, false]) expect(paySheetDelay(n, false, s)).toBeLessThanOrEqual(400);
   });
   it("clears data-moment only after the longest moment has finished", () => {
-    expect(longestMoment()).toBe(4 * MOTION.staggerOwn + MOTION.drop + MOTION.glint); // 580: the fifth glint
+    expect(longestMoment()).toBe(4 * MOTION.staggerOwn + MOTION.fly + MOTION.glint); // 600: the fifth glint
     expect(MOMENT_CLEAR_MS).toBeGreaterThanOrEqual(longestMoment());
+  });
+});
+
+describe("the claim's show (Enamel §9 rows 7 and 11)", () => {
+  it("one flight for one line or five: the same dart, whoosh and thud, to the lowest-numbered cell (P5)", () => {
+    const one = claimShow([7], true, false), five = claimShow([20, 3, 9, 7, 12], true, false);
+    expect(one).toEqual({ flights: 1, dartTo: 7, whoosh: true, thuds: 1, landings: [180] });
+    expect(five).toEqual({ flights: 1, dartTo: 3, whoosh: true, thuds: 1, landings: [180, 230, 280, 330, 380] });
+    expect([one?.flights, one?.whoosh, one?.thuds]).toEqual([five?.flights, five?.whoosh, five?.thuds]);
+  });
+  it("a random claim starts no flight and no whoosh, sets its cells together and plays one thud (K4)", () => {
+    expect(claimShow([3, 7, 9], false, false)).toEqual({ flights: 0, dartTo: null, whoosh: false, thuds: 1, landings: [0, 0, 0] });
+    expect(claimShow([4], false, false)).toEqual({ flights: 0, dartTo: null, whoosh: false, thuds: 1, landings: [0] });
+  });
+  it("under reduced motion nothing travels and one thud still plays", () => {
+    expect(claimShow([3, 7], true, true)).toEqual({ flights: 0, dartTo: null, whoosh: false, thuds: 1, landings: [0, 0] });
+  });
+  it("is nothing when nothing landed", () => expect(claimShow([], true, false)).toBeNull());
+  it("a run is staged only when the pending claim named its numbers", () => {
+    const before = snap(board(6), { view: "kit" });
+    const after = snap(board(6, (c) => (c.number === 2 || c.number === 4 ? { state: "taken", mine: true, holder: "me", flight: BLUE_KITE } : {})));
+    expect(stepMoments(fresh(before), after, { numbers: [2, 4] }).staged).toBe(true);
+    expect(stepMoments(fresh(before), after, { numbers: null }).staged).toBe(false);
+    expect(stepMoments(fresh(before), after, null).staged).toBe(false);
+    const run = stepMoments(fresh(before), after, { numbers: [2, 4] });
+    expect(stepMoments(run, snap(after.cells, { struck: [9] }), null).staged).toBe(true); // a diff that moves nothing keeps the run
+  });
+  it("a later run by someone else is not staged, and neither is the still board after a view switch", () => {
+    const before = snap(board(6), { view: "kit" });
+    const after = snap(board(6, (c) => (c.number === 2 ? { state: "taken", mine: true, holder: "me", flight: BLUE_KITE } : {})));
+    const run = stepMoments(fresh(before), after, { numbers: [2] });
+    const others = snap(after.cells.map((c) => (c.number === 5 ? { ...c, state: "taken" as const, holder: "liz", flight: LIME } : c)));
+    expect(stepMoments(run, others, null).staged).toBe(false);
+    expect(stepMoments(run, snap(after.cells, { view: "kit" }), null).staged).toBe(false);
   });
 });
 
@@ -248,5 +287,23 @@ describe("fix round 1: own lines first, and releases past the cap", () => {
     const s = stepMoments(fresh(snap(before)), snap(board(4), { view: "kit" }), null);
     expect(heldLegendFlight(s.from)).toEqual(BLUE_KITE);
     expect(heldLegendFlight(new Map())).toBeNull();
+  });
+});
+
+describe("lines ticked paid (Enamel §6.2, §9 row 11)", () => {
+  const mine = (ns: number[]) => board(12, (c) => (ns.includes(c.number) ? { state: "paid", mine: true, holder: "me", flight: BLUE_KITE } : c.number === 11 ? { state: "paid", holder: "liz", flight: LIME } : {}));
+  const paid = (ns: number[]) => new Map<number, CellMoment>(ns.map((n) => [n, "paid"]));
+  it("one mark for one line or five: one mark, one pop, one ting, to the lowest-numbered line (P5)", () => {
+    expect(paidShow(paid([7]), mine([7]))).toEqual({ marks: 1, pops: 1, tings: 1, markTo: 7 });
+    expect(paidShow(paid([9, 3, 7, 12, 5]), mine([3, 5, 7, 9, 12]))).toEqual({ marks: 1, pops: 1, tings: 1, markTo: 3 });
+  });
+  it("is nothing for other people's lines, for a paid line that did not move, and for any other moment", () => {
+    expect(paidShow(paid([11]), mine([7]))).toBeNull();
+    expect(paidShow(new Map([[7, "still"]]), mine([7]))).toBeNull();
+    expect(paidShow(new Map<number, CellMoment>([[7, "paid-undo"], [3, "sent"]]), mine([3, 7]))).toBeNull();
+  });
+  it("goes to the viewer's own lowest line even when a stranger's lower line is ticked in the same refresh", () => {
+    const cells = board(12, (c) => (c.number === 2 ? { state: "paid", holder: "liz", flight: LIME } : c.number === 6 || c.number === 9 ? { state: "paid", mine: true, holder: "me", flight: BLUE_KITE } : {}));
+    expect(paidShow(paid([2, 6, 9]), cells)).toEqual({ marks: 1, pops: 1, tings: 1, markTo: 6 });
   });
 });

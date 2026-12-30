@@ -27,10 +27,24 @@
     line-height: 24px;
   }
   /* Wall routes (Mosaic §8) opt in with data-wall on their <main>: html and body both take the wall, so
-     overscroll never shows paper. Every other route keeps paper from the two rules above. */
+     overscroll never shows paper. Every other route keeps paper from the two rules above. A route that also sets
+     data-felt (Enamel §5.5: /b/{id} and its result) takes the host's felt instead of the neutral wall: --felt is
+     re-pointed by the unlayered rules under the footer rule below. */
   html:has([data-wall]),
   html:has([data-wall]) body {
-    background-color: var(--board-wall);
+    background-color: var(--felt);
+  }
+  /* The texture, on body only: html painting it too would draw it twice. Every wall route from phase 3. */
+  html:has([data-wall]) body {
+    background-image: var(--felt-tile);
+  }
+  /* The piping (Enamel §5.5): 3 px of the kit's light colour at the top of <main>, to both screen edges. A border-image
+     with an outset: it takes no layout space (the pixel budget is unchanged) and its outset never scrolls the page.
+     flow-root keeps the first child's top margin inside <main>: without it the margin collapses through, <main> starts
+     12 px under the header and the piping touches the title. Nothing below moves. */
+  main[data-felt] {
+    display: flow-root;
+    border-image: linear-gradient(var(--kit-light) 3px, transparent 3px) fill 0 / / 0 100vw;
   }
   /* Big Shoulders is one variable file with an opsz axis (10 to 72). Pin the Display cut at every size, so the 22 px
      count and the 26 px caller match the 32 px and 40 px titles (Mosaic §4 type; recorded ruling 11). */
@@ -39,10 +53,17 @@
     font-variation-settings: "opsz" 72;
     font-weight: 800;
   }
+  /* Enamel §5.3: the same variable file at 900, used beside .font-shoulders (later in the layer, so it wins). */
+  .font-shoulders-black { font-weight: 900; }
   :focus-visible {
     outline: 2px solid var(--green);
     outline-offset: 2px;
   }
+  /* Enamel §5.5: green is under 3:1 on the felts, and strips put felt on the neutral wall, so the ring is cream on
+     every wall route. Paper surfaces on the same page keep green (the tab bar is wall-2 there, so it takes cream);
+     cells keep their own ring (.bc:focus-visible, in the components layer, outranks both). */
+  html:has([data-wall]) :focus-visible { outline-color: var(--board-cream); }
+  html:has([data-wall]) :is([data-sticky-bar], dialog, .bg-card, .bg-paper):not([data-tab-bar]) :focus-visible { outline-color: var(--green); }
   dialog::backdrop {
     background: rgb(0 0 0 / 0.4);
   }
@@ -93,6 +114,53 @@
 html:has([data-wall]) footer {
   color: var(--board-text-2);
 }
+/* The room takes the host's colour (Enamel §5.5). Unlayered on purpose too: tokens.css sets --felt on :root outside
+   any layer, and an unlayered declaration outranks every layered one, so inside @layer base these would never apply. */
+html:has([data-felt="petrol"]) { --felt: var(--felt-petrol); }
+html:has([data-felt="blue"]) { --felt: var(--felt-blue); }
+html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
+
+/* The header's paper look lives in one rule, not in utilities, so a felt route can restyle it (Enamel §5.5). */
+@layer components {
+  .app-header { background-color: var(--paper); border-bottom: 1px solid var(--wire); color: var(--ink); }
+  /* The result's poster line (Enamel §5.6): the h1 reads "Top spot: line 3" and the second line shows "Line 3".
+     Sentence case for one letter, in CSS so the words have one source (topSpotText). */
+  .poster-line::first-letter { text-transform: uppercase; }
+  /* The ledger's Paid word (Enamel §5.6): a 16 px raised mini cell before it, so the state never reads as the black Paid
+     action. The ink plate's edges; it arrives with the word and never moves (K8). It carries a check in --board-cream
+     (the hex, as a data URI cannot read a variable), so it reads as a mark and not as a block. Decorative: generated
+     content with no text, so the row's accessible name is still the word. */
+  .paid-mark::before { content: ""; flex: none; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.8 2.8L12 5.2' fill='none' stroke='%23FBF7EE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  /* Your avatar (Enamel §5.4): the dart on a --board-ring disc with a 1.5 px steel rim (DartAvatar sets the size). */
+  .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--board-ring); box-shadow: 0 0 0 1.5px var(--steel-hi); }
+
+  /* A strip of a host's felt (Enamel §5.6: feed cards, the landing hero, /me). data-strip names the felt (stripAttrs);
+     data-felt would repaint the whole room. Hard edges only: a gloss highlight on top, a 2 px ring edge below. The left
+     edge is the crest cut, halves until hosts pick a cut (phase 4): the kit's dark colour over its light. */
+  .strip {
+    position: relative; overflow: hidden; border-radius: var(--radius-card); padding: 12px; padding-left: 18px; color: var(--board-text);
+    background: var(--strip, var(--felt-blue)) var(--felt-tile);
+    box-shadow: inset 0 1px 0 var(--gloss), 0 2px 0 var(--board-ring);
+  }
+  .strip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: linear-gradient(var(--kit-dark) 50%, var(--kit-light) 50%); }
+  .strip > :not(dialog) { position: relative; }
+  a.strip { transition: transform var(--dur-unpress) var(--ease-out); }
+  a.strip:active { transform: translateY(2px); transition-duration: var(--dur-press); }
+  [data-strip="petrol"] { --strip: var(--felt-petrol); }
+  [data-strip="blue"] { --strip: var(--felt-blue); }
+  [data-strip="plum"] { --strip: var(--felt-plum); }
+  /* In a felt room (the host's profile) a strip of the same felt reads flat: there it is a wall-2 panel on the felt. */
+  main[data-felt] .strip { --strip: var(--board-wall-2); }
+  /* A stat plate (Enamel §5.6, the host profile): a cream plate, the numeral and its label on one baseline. The label is
+     15 px at 600 and never wraps: "40 draws verified" holds one line in a half-width plate at 360 and 390. */
+  .stat-plate { display: flex; align-items: baseline; gap: 6px; border-radius: var(--radius-plate); padding: 8px 8px 10px; background: var(--board-cream); color: var(--board-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
+  .stat-plate > span { color: var(--board-ink-2); font-size: 15px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+  /* The empty board (Enamel §5.6): twelve numberless slots on 1 px wire, 160 x 119. Unglazed: no frame, kit or lamp. */
+  .empty-board { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: 1px; width: 160px; height: 119px; padding: 1px; background: var(--board-steel); }
+  .empty-board i { background: var(--board-wall-2); }
+  .empty-board[data-surface="paper"] { background: var(--wire-strong); }
+  .empty-board[data-surface="paper"] i { background: var(--card); }
+}
 
 /* ---------- Board cells (Mosaic §5). Shape first: every state is a layer or a mark; the face only adds hue. ---------- */
 @layer components {
@@ -134,26 +202,26 @@ html:has([data-wall]) footer {
   /* Kit view, claimed: a 5 px kit-light band along the bottom edge, its top 1 px an ink keyline (y 39–44 at 44 px). */
   .bc-band { position: absolute; inset-inline: 0; bottom: 0; height: 5px; box-sizing: border-box; border-top: 1px solid var(--board-ink); background: var(--kit-light); }
 
-  /* The number and the glyph sit at z-index 1: the house-lights dim (Task 12a) sits at 2, your own glyphs at 3 (recorded ruling 19). */
+  /* The number and the tag sit at z-index 1: the house-lights dim (Task 12a) sits at 2, your own tags at 3 (recorded ruling 19). */
   .bc-num { position: relative; z-index: 1; font-size: var(--ns); line-height: 1; color: var(--board-ink); }
   .bc-chip { background: var(--board-cream); padding-inline: 2px; }
   .bc[data-state="paid"]:not([data-won]) .bc-num { color: var(--num); }
   .bc[data-state="reserved"] .bc-num { color: var(--board-ink-2); }
   .bc-strike { position: absolute; left: -1px; right: -1px; top: 50%; height: 2px; margin-top: -1px; background: var(--board-ink); }
 
-  .bc-glyph { position: absolute; z-index: 1; top: var(--gi); right: var(--gi); width: var(--g); height: var(--g); overflow: visible; }
-  .bc-glyph use { stroke-linejoin: round; }
-  /* The 1 px cream knockout, so the hatch never crosses a glyph (hatched cells only, recorded ruling 19). */
-  .bc-knock { display: none; }
-  .bc[data-state="taken"] .bc-knock, .bc[data-state="sent"] .bc-knock { display: inline; fill: var(--board-cream); stroke: var(--board-cream); stroke-width: 3.25px; }
-  .bc-glyph[data-glyph="outline"] .bc-knock { stroke-width: 4px; }
-  .bc-mark { fill: var(--fc, var(--board-ink)); stroke: var(--board-ink); stroke-width: 1.25px; }
-  .bc-glyph[data-glyph="outline"] .bc-mark { fill: none; stroke-width: 2px; }
-  .bc-glyph[data-glyph="on-face"] .bc-mark { fill: var(--num); stroke: none; }
-  .bc-glyph[data-glyph="kit"] .bc-mark { fill: var(--board-ink); }
-  .bc-glyph[data-glyph="kit-paid"] .bc-mark { fill: var(--board-cream); stroke: none; }
-  .bc-glyph[data-glyph="won"] .bc-mark { fill: var(--fc); stroke: var(--board-cream); }
-  .bc-glyph[data-glyph="won-kit"] .bc-mark { fill: var(--board-cream); stroke: var(--board-cream); }
+  /* Enamel §5.5: open cells are recessed and unglazed; a paid face is raised. Never on thumbnails. */
+  .bc[data-state="open"]:not([data-size="thumb"]) .bc-in { box-shadow: inset 0 1px 0 rgb(0 0 0 / .10); }
+  .bc[data-state="paid"]:not([data-won], [data-size="thumb"]) .bc-face { box-shadow: inset 0 1px 0 var(--edge-hi), inset 0 -2px 0 var(--edge-lo); }
+  /* The initials tag (Enamel §4a), top-right: Barlow Condensed 600, 12 px, two characters at most. Taken and sent:
+     the holder's colour as the ground, its ink for the letters, a 1 px ink keyline so the hatch never crosses it. Paid:
+     letters only, on the flooded face; your own paid line draws no tag at all (Cell). Won: the coloured tag with a cream keyline, above the bull. */
+  .bc-tag { position: absolute; z-index: 1; top: var(--gi); right: var(--gi); box-sizing: border-box; min-width: 16px; height: 12px; padding-inline: 2px;
+    border-radius: 2px; font-size: 12px; line-height: 12px; letter-spacing: .02em; text-align: center;
+    background: var(--fc); color: var(--num); box-shadow: 0 0 0 1px var(--board-ink); }
+  /* The letters: generated content, so the cell's own text stays its number alone (see Cell). */
+  .bc-tag::before { content: attr(data-initials); }
+  .bc-tag[data-tag="letters"] { background: none; box-shadow: none; }
+  .bc-tag[data-tag="won"] { box-shadow: 0 0 0 1px var(--board-cream); }
 
   /* Yours: a 4 px two-tone ring inset 2 px. Ink outside on cream and light faces; cream outside on dark faces. */
   .bc-ring { position: absolute; inset: 2px; box-shadow: inset 0 0 0 2px var(--board-ink), inset 0 0 0 4px var(--board-cream); }
@@ -166,7 +234,7 @@ html:has([data-wall]) footer {
   .bc-brackets i:nth-child(2) { top: 3px; right: 3px; border-top-width: 2px; border-right-width: 2px; }
   .bc-brackets i:nth-child(3) { bottom: 3px; left: 3px; border-bottom-width: 2px; border-left-width: 2px; }
   .bc-brackets i:nth-child(4) { bottom: 3px; right: 3px; border-bottom-width: 2px; border-right-width: 2px; }
-  /* Overdue (host and admin): a 2 px red inset edge; a 12 px / 600 red "!" in the glyph's place. */
+  /* Overdue (host and admin): a 2 px red inset edge; a 12 px / 600 red "!" in the tag's place. */
   .bc-overdue { position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--red); }
   .bc-bang { position: absolute; z-index: 1; top: var(--gi); right: calc(var(--gi) + 3px); color: var(--red); }
   /* Reserved for a mini: a 3 px double steel rule inset 2 px and the "m" top-left. */
@@ -211,6 +279,16 @@ html:has([data-wall]) footer {
   .board-frame {
     box-shadow: 0 0 0 1px var(--board-steel), 0 0 0 7px var(--board-ring), 0 0 0 11px var(--kit-dark), 0 0 0 12px var(--kit-light);
   }
+  /* A small board (4 or 12 lines is 256 px wide) sits in the middle of its column on felt routes, and the legend under
+     it follows. The group only moves: its width, and so the cells and the columns, are unchanged. On the result the
+     board sits in the reveal's stage, which has the board's own max width: the stage is what moves there, and the
+     caller's banner under it takes its text's width and the same middle (a long call still fills the column). */
+  main[data-felt] :is([data-stage], :has(> .board-frame)) { margin-inline: auto; }
+  [data-reveal-final] .caller-banner { width: fit-content; margin-inline: auto; }
+  main[data-felt] [data-testid="legend"] { justify-content: center; }
+  /* Enamel §5.5: a closed board is glazed. One static band; no cell changes. The pass that lays it is phase 2. */
+  .board-glaze { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+  .board-glaze i { position: absolute; top: -50%; left: 58%; width: 18%; height: 200%; background: var(--gloss-full); transform: rotate(22deg); }
   /* The lamp: behind the board, to the screen edge at 390 and 360 (LAMP_POSITION, recorded ruling 18). Opacity only, and only on a step change. */
   .board-lamp { position: absolute; inset: -32px -16px; pointer-events: none; transition: opacity var(--dur-lamp) var(--ease-inout, ease-in-out); }
   /* Thumbnails (feed, hero, profile): a 6 px frame, 1 px steel, 4 px kit dark, 1 px kit light. */
@@ -232,27 +310,39 @@ html:has([data-wall]) footer {
 button[data-cell] { transition: transform var(--dur-unpress) var(--ease-over); }
 button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transform: scale(0.94); transition: transform var(--dur-press) var(--ease-out); }
 
-/* Claim commits: the outlined flight drops 6 px in, the cell squashes and settles, the wire glints once in cream, the ring lands. */
-[data-moment="drop"] { contain: none; z-index: 1; animation: squash calc(var(--dur-squash) + var(--dur-settle)) linear calc(var(--i, 0) * var(--stagger-own) + var(--dur-drop)) both; }
-[data-moment="drop"] > .bc-in > .bc-glyph { --drop: 6px; animation: land var(--dur-drop) var(--ease-in) calc(var(--i, 0) * var(--stagger-own)) both; }
-[data-moment="drop"] > .bc-in > .bc-ring { animation: fadein var(--dur-drop) step-end calc(var(--i, 0) * var(--stagger-own)) both; }
-.bc-glint { position: absolute; inset: -1px; border: 1px solid color-mix(in srgb, var(--board-cream) 70%, transparent); pointer-events: none; opacity: 0; animation: glint var(--dur-glint) var(--ease-out) calc(var(--i, 0) * var(--stagger-own) + var(--dur-drop)) forwards; }
+/* The brackets pop 1.15 → 1 on the cell the viewer just selected by a tap (Enamel §6.2): data-pop is set for that tap
+   only, so a selection restored from ?pick= never pops. */
+.bc-brackets[data-pop] { animation: pop var(--dur-pop) var(--ease-over); }
+/* Lines ticked paid (Enamel §6.2): one cell pops 1.08 as the check mark arrives, the viewer's first paid cell in line
+   order, whatever the count (P5). No fill: the cell is at rest until the mark lands. */
+.board-frame > :nth-child(1 of [data-moment="paid"][data-mine]) { --pop: 1.08; animation: pop var(--dur-pop) var(--ease-over) var(--dur-fly); }
 
-/* Others claim: their flight (or the kit band) fades in. No squash, no glint. */
-[data-moment="others-in"] > .bc-in > .bc-glyph,
+/* Claim commits (Enamel §4): the cell sets at --land with the shipped squash and glint; the tag and the ring appear
+   at that moment. Unstaged by default, so every cell sets in the same frame (K4); a staged run (the viewer chose the
+   lines and one dart flies first) spaces them 50 ms apart behind --dur-fly. */
+[data-moment="drop"] { --land: 0ms; contain: none; z-index: 1; animation: squash calc(var(--dur-squash) + var(--dur-settle)) linear var(--land) both; }
+[data-staged] [data-moment="drop"] { --land: calc(var(--i, 0) * var(--stagger-own) + var(--dur-fly)); }
+[data-moment="drop"] > .bc-in > :is(.bc-tag, .bc-ring) { animation: fadein var(--land) step-end both; }
+.bc-glint { position: absolute; inset: -1px; border: 1px solid color-mix(in srgb, var(--board-cream) 70%, transparent); pointer-events: none; opacity: 0; animation: glint var(--dur-glint) var(--ease-out) var(--land, 0ms) forwards; }
+
+/* Others claim: their tag (or the kit band) fades in. No squash, no glint. */
+[data-moment="others-in"] > .bc-in > .bc-tag,
 [data-moment="others-in"] > .bc-in > .bc-band { animation: fadein var(--dur-others) var(--ease-out) calc(var(--i, 0) * var(--stagger-others)) both; }
 
-/* I've sent it: the outline cross-fades into the filled glyph; the sent mark fades in. */
-[data-moment="sent"] > .bc-in > .bc-glyph,
+/* I've sent it: the sent mark fades in. The tag is the same before and after, so nothing cross-fades: the ghost
+   keeps its (reversed) fade for the moment's timing and draws nothing. */
 [data-moment="sent"] > .bc-in > .bc-sent { animation: fadein var(--dur-sent) var(--ease-inout) calc(var(--i, 0) * var(--stagger-own)) both; }
 [data-moment="sent"] > .bc-ghost { z-index: 2; animation: fadein var(--dur-sent) var(--ease-inout) calc(var(--i, 0) * var(--stagger-own)) reverse both; }
 
-/* Paid: the overlay fades in; the old number on its chip and the old glyph (the ghost, above them at z-index 2) hold
-   until the fade ends, then the new ink shows and the flight seats 2 px. Never a background-color transition. */
+/* Paid: the overlay fades in; the old number on its chip and the old tag (the ghost, above them at z-index 2) hold
+   until the fade ends, then the new ink shows and the tag seats 2 px. Never a background-color transition. */
 [data-moment="paid"] > .bc-in > .bc-face { animation: set var(--dur-set) var(--ease-out) calc(var(--i, 0) * var(--stagger-others)) both; }
 [data-moment="paid"] > .bc-in > .bc-num { animation: fadein var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both; }
-[data-moment="paid"] > .bc-in > .bc-glyph { animation: fadein var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both, seat var(--dur-seat) var(--ease-over) calc(var(--i, 0) * var(--stagger-others) + var(--dur-set)) both; }
+[data-moment="paid"] > .bc-in > .bc-tag { animation: fadein var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both, seat var(--dur-seat) var(--ease-over) calc(var(--i, 0) * var(--stagger-others) + var(--dur-set)) both; }
 [data-moment="paid"] > .bc-ghost { z-index: 2; animation: fadeout var(--dur-set) step-end calc(var(--i, 0) * var(--stagger-others)) both; }
+/* The old number keeps the old ink. The ghost sits inside the paid cell, so the paid ink reached it: cream on a dark
+   face and in the kit view, over the ghost's own cream chip, which left a blank block until the fade ended. */
+[data-moment="paid"] > .bc-ghost .bc-num { color: var(--board-ink); }
 
 /* Paid undone: the ink is back at once; the old overlay (the ghost, under the number) fades out. */
 [data-moment="paid-undo"] > .bc-ghost { z-index: 0; animation: fadein var(--dur-set) var(--ease-inout) calc(var(--i, 0) * var(--stagger-others)) reverse both; }
@@ -260,8 +350,8 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 /* The ghost: the old cell without its own face, showing only the layers its moment names. */
 .bc-ghost { position: absolute; inset: 0; pointer-events: none; }
 .bc-ghost > .bc { background: transparent; box-shadow: none; }
-[data-moment="sent"] > .bc-ghost .bc-in > :not(.bc-glyph),
-[data-moment="paid"] > .bc-ghost .bc-in > :not(.bc-num, .bc-glyph),
+[data-moment="sent"] > .bc-ghost .bc-in > *,
+[data-moment="paid"] > .bc-ghost .bc-in > :not(.bc-num, .bc-tag),
 [data-moment="paid-undo"] > .bc-ghost .bc-in > :not(.bc-face) { visibility: hidden; }
 
 @keyframes land { from { transform: translateY(calc(-1 * var(--drop, 6px))); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -282,17 +372,22 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 }
 
 /* ---- Mosaic claim moments, part two (spec §7): release, sniped, the caller. ---- */
-/* Release or give back: the old colour drains, its flight lifts 8 px and fades, the hatch fades. No stagger. */
+/* Release or give back: the old colour drains, its tag lifts 8 px and fades, the hatch fades. No stagger. */
 [data-moment="release"] > .bc-ghost { z-index: 0; animation: fadein var(--dur-release) var(--ease-inout) reverse both; }
-[data-moment="release"] > .bc-ghost .bc-glyph { animation: pull var(--dur-release) var(--ease-inout) both; }
+[data-moment="release"] > .bc-ghost .bc-tag { animation: pull var(--dur-release) var(--ease-inout) both; }
 [data-moment="release"] > .bc-ghost .bc-num { visibility: hidden; }
 
 /* Line sniped: a 2 px ink strike draws across the number, left to right. */
 [data-moment="sniped"] > .bc-in > .bc-num > .bc-strike { transform-origin: left center; animation: strike var(--dur-strike) var(--ease-out) both; }
+/* Then one shake (Enamel §6.2), 2 px like every other: the cell itself, once its strike is drawn. */
+[data-moment="sniped"] { --shake: 2px; animation: shake var(--dur-shake) linear var(--dur-strike) both; }
 
 /* The caller (§7): Big Shoulders 800 26/28 on the wall (the Display cut is pinned in the base layer), a 4 px left rule;
    drops in with a 2 px overshoot (--ease-over over a 24 px drop peaks about 2 px past rest). */
 .caller-banner { display: flex; align-items: center; gap: 10px; border-left: 4px solid var(--call, var(--kit-dark)); padding: 4px 0 4px 12px; color: var(--board-text); font-family: var(--font-shoulders); font-size: 26px; line-height: 28px; }
+/* The dart is 40 px beside 26 px type. It lays out as one 28 px line (6 px drawn outside, top and bottom), so a one-line
+   banner is still 36 px tall and a two-line one 64. */
+.caller-banner > svg { margin-block: -6px; }
 .caller-banner[data-play] { --drop: 24px; animation: land var(--dur-banner) var(--ease-over) both, fadein var(--dur-banner) var(--ease-out) both; }
 
 @keyframes pull { to { transform: translateY(-8px); opacity: 0; } }
@@ -303,20 +398,23 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 }
 
 /* ---- The reveal's house lights (spec §7). One class on the board dims every cell at once; the dim lifts off a cell
-   the moment it is hit. Each viewer's own glyphs stay above the dim. ---- */
-/* The dim sits at z-index 2, over the number and the glyph (z-index 1, Task 7); your own glyphs rise to 3 above it. */
+   the moment it is hit. Each viewer's own tags stay above the dim. ---- */
+/* The dim sits at z-index 2, over the number and the tag (z-index 1, Task 7); your own tags rise to 3 above it. */
 .bc-dim { position: absolute; inset: 0; z-index: 2; background: var(--board-wall); opacity: 0; pointer-events: none; transition: opacity var(--dur-lights) var(--ease-out); }
 [data-lights="down"] .bc-dim { opacity: 0.55; }
 [data-lights="down"] [data-won] > .bc-dim { opacity: 0; transition: none; }
-[data-lights="down"] [data-mine] > .bc-in > .bc-glyph { z-index: 3; }
+[data-lights="down"] [data-mine] > .bc-in > .bc-tag { z-index: 3; }
+/* The glaze goes out with the lights and comes back with them. A cut, not a fade: during a throw nothing inside the
+   frame may animate but the hit cell and the dim (e2e/journey-2.spec.ts, §7 never list). */
+[data-lights="down"] .board-glaze { opacity: 0; }
 
 /* ---- The reveal's impact (spec §7): only the targeted cell changes during a throw. ---- */
 /* Skip: the final state at once; the lights lift in one fade of at most --dur-reduced (recorded ruling 35). */
 [data-skip] .bc-dim { transition-duration: var(--dur-reduced); }
-/* Impact: the cell (not the board) squashes, settles, then shakes one cycle on x. */
+/* Impact: the cell (not the board) squashes, settles, then shakes one cycle on x. One size for every place (Enamel §3,
+   K3): the attribute carries no place, and nothing is bigger for the top spot. */
 [data-impact] { contain: none; z-index: 1; animation: squash-throw calc(var(--dur-squash) + var(--dur-throw-settle)) linear both, shake var(--dur-shake) linear calc(var(--dur-squash) + var(--dur-throw-settle)) both; }
-[data-impact="1"] { --squash-to: 0.9; --shake: 4px; }
-[data-impact="2"], [data-impact="3"] { --squash-to: 0.92; --shake: 2px; }
+[data-impact] { --squash-to: 0.92; --shake: 2px; }
 /* While the reveal plays, the result's text waits (it stays in the DOM and in the accessibility tree). */
 [data-playing] [data-reveal-text] { opacity: 0; }
 /* 36.36 % = --dur-squash / (--dur-squash + --dur-throw-settle). */
@@ -325,3 +423,98 @@ button[data-cell][data-state="open"]:not([aria-disabled="true"]):active { transf
 @media (prefers-reduced-motion: reduce) {
   [data-impact] { animation: none !important; }
 }
+
+/* ---- Enamel phase 2 (Enamel §6). transform, translate, scale and opacity only. ---- */
+@keyframes pop { from { scale: var(--pop, 1.15); } }
+/* Once round, in band widths: from rest off the board's right edge, then from off its left edge back to rest, at one
+   pace. It starts and ends where the band rests, so nothing jumps; the change of side is made out of sight. */
+@keyframes glaze { from { translate: 0 0; } 39.08% { translate: 340% 0; } 39.09% { translate: -530% 0; } }
+@keyframes ring { from { scale: .6; opacity: .5; } to { scale: 2.5; opacity: 0; } }
+@keyframes kick { 40% { translate: 0 2px; } }
+@keyframes rise { from { translate: 0 8px; opacity: 0; } }
+/* .47 of --lamp-hit over the standing lamp (step 4, 0.20) composites to 0.32 at the centre: the cap Enamel §4 gives. */
+@keyframes lamp-hit { from { opacity: .47; } to { opacity: 0; } }
+
+/* The reveal's stage: an ancestor of the board frame, so nothing here animates inside the frame (journey-2). The pulse
+   is the lamp's box. The board covers its middle, so it shows as a halo: flat behind the board, and fading out over the
+   20 px that show above and below the frame (the frame is drawn 12 px past the stage) and over the gutter at each end.
+   A radial fade ended at the frame's edge, and nothing of the pulse was seen. */
+[data-stage]::before { content: ""; position: absolute; inset: -32px -16px; pointer-events: none; opacity: 0; background-color: var(--lamp-hit);
+  mask-image: linear-gradient(transparent, #000 20px calc(100% - 20px), transparent), linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent); mask-composite: intersect; }
+[data-stage][data-kick] { animation: kick var(--dur-kick) var(--ease-out); }
+[data-stage][data-kick]::before { animation: lamp-hit var(--dur-lamp-hit) linear; }
+
+/* The fx layer (src/components/fx/fx-layer.ts): fixed over the page, outside the board frame. Its pieces sit at its
+   top-left corner and are moved by transform; the ring is placed by left and top and grown by the `ring` keyframe. */
+.fx-layer > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.fx-ring { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2.5px solid var(--board-cream); animation: ring var(--dur-ring) var(--ease-out) both; }
+
+/* Board fills (Enamel §6.2): the glaze pass. One band crosses the board once and comes to rest; no cell changes. It
+   holds at rest for a beat, so the eye is on the board, then goes round at an even pace: eased out and started at once,
+   most of its travel was spent in the page's first frames. fx-layer.ts sets data-celebrate on the board's wrapper for
+   --dur-beat + --dur-glaze, on the break page only, and starts the confetti as it takes the attribute away. */
+[data-celebrate] .board-glaze i { animation: glaze var(--dur-glaze) linear var(--dur-beat) both; }
+
+/* Sheets and toasts (Enamel §6.2): rise 8 px with a fade as they appear. A sheet never fades by its own opacity: that
+   dims every word in it for 200 ms, which an accessibility check landing there reports as low contrast. The sheet only
+   moves (the !important outranks the keyframe's opacity), and a veil in the sheet's own colour, taking no pointer,
+   fades off its contents. A sheet closes at once, as shipped. */
+dialog.sheet[open], .toast { animation: rise var(--dur-sheet) var(--ease-out); }
+dialog.sheet[open] { opacity: 1 !important; }
+.sheet-veil { position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: inherit; pointer-events: none; opacity: 0; }
+dialog.sheet[open] > .sheet-veil { animation: fadeout var(--dur-sheet) var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-celebrate] *, [data-stage], .fx-layer *, .board-glaze * { animation: none !important; }
+}
+
+/* ---------- Enamel shell on wall routes (§5.5). Phase 3 scope: html:has([data-wall]); on a neutral wall --felt is
+   the wall itself. Unlayered, because the elements below carry utilities and utilities outrank every layer. ---------- */
+html:has([data-wall]) .app-header { background: var(--felt) var(--felt-tile); border-bottom-width: 0; color: var(--board-text); }
+html:has([data-wall]) .app-header a { color: var(--board-text); }
+html:has([data-wall]) .app-header button { color: var(--board-text); }
+html:has([data-wall]) .app-header nav a:not([aria-current]) { color: var(--board-text-2); }
+/* The tab bar on wall routes: wall-2, cream labels; the current tab is weight 600 over a 3 px cream bar (a background
+   on the link, so the component is untouched). On paper routes it is as shipped. */
+html:has([data-wall]) [data-tab-bar] { background-color: var(--board-wall-2); border-top-color: transparent; }
+html:has([data-wall]) [data-tab-bar] a { color: var(--board-text-2); font-weight: 500; text-decoration-line: none; }
+html:has([data-wall]) [data-tab-bar] a[aria-current] { color: var(--board-text); font-weight: 600; background: linear-gradient(var(--board-cream), var(--board-cream)) center bottom 9px / 44% 3px no-repeat; }
+/* The sticky bar stays paper; its top edge is a 2 px plate edge with no change in height. */
+html:has([data-felt]) [data-sticky-bar] { border-top-color: var(--plate-edge); box-shadow: 0 -1px 0 var(--plate-edge); }
+/* Red, green and the kit's dark are 1.4 to 2.8:1 on the felts: the banner's rule gains a 1 px cream keyline each side. */
+html:has([data-felt]) .caller-banner { box-shadow: -1px 0 0 var(--board-cream), inset 1px 0 0 var(--board-cream); }
+
+/* Plates, on every route from phase 3 (Enamel §5.5): one top highlight, one hard 2 px edge, a hard-edged gloss on the
+   upper 46 % of a cream plate (a soft sheen on an ink one), a 2 px press. On paper (and inside a card, a sheet or the sticky bar on a wall route) primary is the ink
+   plate and secondary keeps its card face; on the wall outside those surfaces both are cream plates. */
+:is(.btn-primary, .btn-secondary) {
+  border-radius: var(--radius-plate);
+  background-image: linear-gradient(var(--gloss) 46%, transparent 46%);
+  transition: transform var(--dur-unpress) var(--ease-out);
+}
+/* On an ink plate a hard-edged gloss reads as a two-tone button once the plate is wide: a soft sheen from the top edge instead. */
+.btn-primary { background-image: linear-gradient(rgb(255 255 255 / .09), transparent 70%); }
+.btn-primary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }
+.btn-secondary { box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
+html:has([data-wall]) :is(.btn-primary, .btn-secondary):not(:is(.bg-card, .bg-paper, dialog) *) {
+  background-color: var(--board-cream); background-image: linear-gradient(var(--gloss) 46%, transparent 46%); color: var(--board-ink); border-color: transparent;
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge);
+}
+/* Filter chips on the wall: the shipped selected chip is ink on a near-black wall. Selected is a cream face with ink
+   text; the others are quiet outlined chips. On paper (the ledger's sheet) they are as shipped. */
+html:has([data-wall]) .chip:not(:is(.bg-card, .bg-paper, dialog) *) { border-color: var(--board-steel); background-color: var(--board-wall-2); color: var(--board-text); }
+html:has([data-wall]) .chip[aria-checked="true"]:not(:is(.bg-card, .bg-paper, dialog) *) { border-color: var(--board-cream); background-color: var(--board-cream); color: var(--board-ink); }
+/* A text button is never a plate; on the wall its text-ink would be black, so it takes cream there. */
+html:has([data-wall]) .btn-text:not(:is(.bg-card, .bg-paper, dialog) *) { color: var(--board-text); }
+:is(.btn-primary, .btn-secondary):active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); transition-duration: var(--dur-press); box-shadow: inset 0 1px 0 var(--edge-hi); }
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn-primary, .btn-secondary):active { transform: none; }
+}
+
+/* ---- The settings switch (Enamel §7): a 44 px target around a 44 x 28 track, ink on paper. On is the knob moved
+   across and the track filled, so the state is a shape and a position, never a colour alone. ---- */
+.switch { display: inline-flex; align-items: center; height: 44px; flex: none; }
+.switch > span { position: relative; width: 44px; height: 28px; border-radius: 14px; border: 2px solid var(--ink); background-color: var(--card); }
+.switch > span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background-color: var(--ink); transition: translate var(--dur-unpress) var(--ease-out); }
+.switch[aria-checked="true"] > span { background-color: var(--ink); }
+.switch[aria-checked="true"] > span::after { translate: 16px 0; background-color: var(--card); }

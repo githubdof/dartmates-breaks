@@ -89,15 +89,20 @@ export async function hostKit(tx: Tx, hostId: string): Promise<{ kit: Kit; chose
   return { kit: kitFor({ kitDark: r?.kitDark ?? null, kitLight: r?.kitLight ?? null }), chosen: r?.kitDark != null };
 }
 
-export type HostBreakRow = { id: string; title: string; status: string; lineCount: number; openedAt: Date | null; paid: number; taken: number };
+/** `kit`: the host's own kit (the same on every row), so /host draws its crest without a second statement. */
+export type HostBreakRow = { id: string; title: string; status: string; lineCount: number; openedAt: Date | null; paid: number; taken: number; kit: Kit };
 
 /** The host's main breaks for /host, newest first, deleted drafts left out (minis wait for their own UI). Paid and taken count numbered lines only. */
 export async function listHostBreaks(tx: Tx, hostId: string): Promise<HostBreakRow[]> {
-  return tx.select({
+  // Written out as "breaks"."…": with a join Drizzle qualifies columns, and inside a subquery the outer one must be.
+  const rows = await tx.select({
     id: breaks.id, title: breaks.title, status: breaks.status, lineCount: breaks.lineCount, openedAt: breaks.openedAt,
-    paid: sql<number>`(select count(*)::int from lines l where l.break_id = ${breaks.id} and l.paid_at is not null and l.number <= ${breaks.lineCount})`,
-    taken: sql<number>`(select count(*)::int from lines l where l.break_id = ${breaks.id} and l.owner_id is not null and l.paid_at is null and l.number <= ${breaks.lineCount})`,
-  }).from(breaks).where(and(eq(breaks.hostId, hostId), eq(breaks.kind, "main"), isNull(breaks.deletedAt))).orderBy(desc(breaks.createdAt), desc(breaks.id));
+    paid: sql<number>`(select count(*)::int from lines l where l.break_id = "breaks"."id" and l.paid_at is not null and l.number <= "breaks"."line_count")`,
+    taken: sql<number>`(select count(*)::int from lines l where l.break_id = "breaks"."id" and l.owner_id is not null and l.paid_at is null and l.number <= "breaks"."line_count")`,
+    kitDark: hostProfiles.kitDark, kitLight: hostProfiles.kitLight,
+  }).from(breaks).leftJoin(hostProfiles, eq(hostProfiles.userId, breaks.hostId))
+    .where(and(eq(breaks.hostId, hostId), eq(breaks.kind, "main"), isNull(breaks.deletedAt))).orderBy(desc(breaks.createdAt), desc(breaks.id));
+  return rows.map(({ kitDark, kitLight, ...r }) => ({ ...r, kit: kitFor({ kitDark, kitLight }) }));
 }
 
 export type HostProfile = {

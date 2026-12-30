@@ -5,7 +5,7 @@ import type { HostBreakRow as Row } from "@/domain/breaks/queries";
 import type { PhotoSrc } from "@/photos/urls";
 import { HostBreakRow } from "./host-break-row";
 
-const base: Row = { id: "b1", title: "Chronos 22g", status: "open", lineCount: 50, openedAt: new Date("2026-10-20T10:00:00Z"), paid: 10, taken: 20 };
+const base: Row = { id: "b1", title: "Chronos 22g", status: "open", lineCount: 50, openedAt: new Date("2026-10-20T10:00:00Z"), paid: 10, taken: 20, kit: { dark: "blue", light: "yellow" } };
 const photo: PhotoSrc = { src: "https://x.test/p-160.webp", srcSet: "https://x.test/p-160.webp 160w", width: 1600, height: 1200, alt: "Chronos 22g" };
 const row = (o: { status?: string; photo: PhotoSrc | null }) =>
   renderToStaticMarkup(createElement(HostBreakRow, { b: { ...base, status: o.status ?? base.status }, photo: o.photo }));

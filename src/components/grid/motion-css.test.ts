@@ -19,7 +19,7 @@ function keyframes(src: string): Map<string, string> {
 describe("per-cell motion is CSS on transform and opacity only (Mosaic §7, Global Constraints: Motion)", () => {
   it("animates no other property in any of the board's keyframes", () => {
     const frames = keyframes(css);
-    for (const name of ["land", "squash", "glint", "fadein", "set", "seat", "pull", "strike", "squash-throw", "shake"]) expect(frames.has(name), name).toBe(true);
+    for (const name of ["land", "squash", "glint", "fadein", "set", "seat", "pull", "strike", "squash-throw", "shake", "pop", "glaze", "ring", "kick", "rise"]) expect(frames.has(name), name).toBe(true);
     for (const [name, body] of frames) {
       const props = [...body.matchAll(/([\w-]+)\s*:/g)].map((m) => m[1]);
       for (const p of props) expect(["transform", "translate", "scale", "opacity", "animation-timing-function"], `${name}: ${p}`).toContain(p);
@@ -70,5 +70,41 @@ describe("per-cell motion is CSS on transform and opacity only (Mosaic §7, Glob
   });
   it("lifts the house lights after Skip with one fade of at most --dur-reduced (§7 Skip)", () => {
     expect(css).toContain("[data-skip] .bc-dim { transition-duration: var(--dur-reduced); }");
+  });
+});
+
+describe("Enamel phase 2 motion (Enamel §9 row 10, §10)", () => {
+  it("pins the reduced-motion rule for the celebration, the stage, the fx layer and the glaze", () => {
+    const blocks = css.split("@media (prefers-reduced-motion: reduce)").slice(1);
+    expect(blocks.some((b) => b.includes("[data-celebrate] *, [data-stage], .fx-layer *, .board-glaze * { animation: none !important; }"))).toBe(true);
+  });
+  it("uses --lamp-hit in one rule, pulsed once for --dur-lamp-hit, and loops nothing", () => {
+    expect(css.match(/var\(--lamp-hit\)/g)).toHaveLength(1);
+    expect(css).toMatch(/\[data-stage\]::before \{[^}]*var\(--lamp-hit\)/);
+    expect(css).toMatch(/\[data-stage\]\[data-kick\]::before \{ animation: lamp-hit var\(--dur-lamp-hit\) linear; \}/);
+    expect(css).not.toMatch(/\binfinite\b/);
+    expect(css.match(/animation-iteration-count/g)).toHaveLength(1); // the global reduced-motion reset only
+  });
+  it("shows the pulse as a halo above and below the frame, no stronger than before and no wider than the lamp", () => {
+    const rule = /\[data-stage\]::before \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("inset: -32px -16px;"); // the lamp's own reach (LAMP_POSITION): nothing scrolls sideways
+    // The frame is drawn 12 px past the stage, so 20 px of the box show above and below it. The pulse is flat --lamp-hit
+    // behind the board and fades to nothing over exactly those 20 px; the ends fade over the 16 px gutter.
+    expect(rule).toContain("background-color: var(--lamp-hit);");
+    expect(rule).not.toMatch(/gradient\([^)]*lamp-hit/);
+    expect(rule).toContain("mask-image: linear-gradient(transparent, #000 20px calc(100% - 20px), transparent), linear-gradient(90deg, transparent, #000 16px calc(100% - 16px), transparent);");
+    expect(rule).toContain("mask-composite: intersect;");
+    // The strength is untouched: .47 of --lamp-hit, falling to nothing, once (the cap is the token's 0.32).
+    expect(keyframes(css).get("lamp-hit")).toMatch(/^\s*from \{ opacity: \.47; \} to \{ opacity: 0; \}\s*$/);
+  });
+  it("keeps the old number's ink on its chip while a paid cell's face fades in: the ghost never takes the new ink", () => {
+    // Without it the ghost's number takes the paid cell's ink (cream on a dark face and in the kit view) over its own
+    // cream chip, and the number is a blank block until the fade ends.
+    expect(css).toContain('[data-moment="paid"] > .bc-ghost .bc-num { color: var(--board-ink); }');
+    expect(css.indexOf('[data-moment="paid"] > .bc-ghost .bc-num')).toBeGreaterThan(css.lastIndexOf("@layer components")); // unlayered: it outranks the layered paid ink
+  });
+  it("moves the stage, never the frame, at a landing: 2 px down and back", () => {
+    expect(css).toMatch(/\[data-stage\]\[data-kick\] \{ animation: kick var\(--dur-kick\) var\(--ease-out\); \}/);
+    expect(keyframes(css).get("kick")).toMatch(/40%\s*\{\s*translate: 0 2px;/);
   });
 });

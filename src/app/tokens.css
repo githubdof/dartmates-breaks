@@ -36,6 +36,26 @@
   --kit-dark: #2340C4;
   --kit-light: #F7C51B;
 
+  /* Enamel (Enamel spec §5.2). New names only. */
+  --felt-petrol: #053547;
+  --felt-blue: #14246E;
+  --felt-plum: #4A0E37;
+  --felt: var(--board-wall);
+  --lamp-hit: rgba(255,232,200,0.32);
+  --steel-hi: #A9ADB5;
+  --pewter: #4A4D54;
+  --gloss: rgb(255 255 255 / .20);
+  --gloss-full: rgb(255 255 255 / .10);
+  --edge-hi: rgb(255 255 255 / .35);
+  --edge-lo: rgb(0 0 0 / .22);
+  --plate-edge: #D9D2C2;
+  /* The felt: one 128 px seamless noise tile (Enamel §5.1), raised from the spec's flat 6 % white so it reads as cloth.
+     Two tones, so the felt keeps its colour and its average lightness (text contrast holds): the noise's dark half
+     lays black grains (alpha .4 at the noise's floor, falling to 0 at its middle), its light half white ones (up to .16).
+     baseFrequency .62, not near 1: Perlin noise is zero on whole numbers, so a frequency close to 1 per pixel beats
+     against a 1x screen's pixel grid and draws a lattice about 20 px wide. .62 has no such beat at 1x, 2x or 3x. */
+  --felt-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 1'/%3E%3CfeFuncG type='discrete' tableValues='0 1'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='.4 0 .16'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+
   /* Motion (Mosaic spec §4 "Space, shape, motion"). The --ease-* names also override Tailwind's ease-in and
      ease-out utilities, which nothing uses. */
   --dur-press: 70ms;
@@ -60,6 +80,14 @@
   --dur-gap: 550ms;
   --dur-lamp: 600ms;
   --dur-reduced: 150ms;
+  /* Enamel phase 2 (Enamel §6). */
+  --dur-fly: 180ms;
+  --dur-pop: 120ms;
+  --dur-glaze: 480ms;
+  --dur-ring: 320ms;
+  --dur-kick: 140ms;
+  --dur-sheet: 200ms;
+  --dur-lamp-hit: 120ms;
   --stagger-own: 50ms;
   --stagger-others: 30ms;
   --ease-in: cubic-bezier(.55,0,1,.45);
@@ -93,6 +121,14 @@
   --color-kit-dark: var(--kit-dark);
   --color-kit-light: var(--kit-light);
 
+  --color-felt: var(--felt);
+  --color-felt-petrol: var(--felt-petrol);
+  --color-felt-blue: var(--felt-blue);
+  --color-felt-plum: var(--felt-plum);
+  --color-steel-hi: var(--steel-hi);
+  --color-pewter: var(--pewter);
+  --color-plate-edge: var(--plate-edge);
+
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --font-condensed: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, sans-serif;
   /* Big Shoulders 800 (Mosaic §4 type): wall titles, the caller banner, the checkout count, the result display. */
@@ -121,9 +157,17 @@
   --text-checkout--line-height: 24px;
   --text-wall-display: 40px;
   --text-wall-display--line-height: 40px;
+  /* Enamel §5.3, for Big Shoulders only. */
+  --text-poster: 56px;
+  --text-poster--line-height: 52px;
+  --text-stat: 44px;
+  --text-stat--line-height: 40px;
+  --text-count: 28px;
+  --text-count--line-height: 28px;
 
   --radius-input: 4px;
-  --radius-card: 8px;
+  --radius-card: 12px;
+  --radius-plate: 6px;
 
   --shadow-sheet: 0 -8px 24px rgb(0 0 0 / 0.12);
 }

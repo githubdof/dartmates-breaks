@@ -16,7 +16,7 @@ export function Toast({ message, action, onAction, offset = "bar" }: { message: 
   return (
     <div role="status" aria-live="polite" style={{ bottom: BOTTOM[offset] }} className="pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4">
       {message && (
-        <div className="pointer-events-auto flex min-h-11 max-w-[568px] items-center gap-4 rounded-card bg-ink px-4 py-2 text-small text-card">
+        <div className="toast pointer-events-auto flex min-h-11 max-w-[568px] items-center gap-4 rounded-card bg-ink px-4 py-2 text-small text-card">
           <span>{message}</span>
           {action && onAction && <button type="button" onClick={onAction} className="min-h-11 font-semibold underline underline-offset-4">{action}</button>}
         </div>

@@ -96,25 +96,40 @@ export type LatestRan = {
   cells: ThumbCell[];
 };
 
-/** The landing hero (Mosaic §8): the most recent main break that ran, read from its active (not voided) draw; never a banned host's. */
-export async function latestRanBreak(tx: Tx): Promise<LatestRan | null> {
-  const [r] = await tx.select({
+/** Fewer feed strips than this and the "Just ran" row shows under them (Enamel §5.6); the row holds at most JUST_RAN_MAX boards. */
+export const SHORT_FEED = 4;
+export const JUST_RAN_MAX = 4;
+
+/**
+ * Main breaks that ran, newest draw first, read from each one's active (not voided) draw; never a banned host's, and one
+ * host's only when asked. Three statements whatever the limit: the draws, the prize ranks, the thumbnail cells. No
+ * owner, handle or flight is selected.
+ */
+export async function ranBreaks(tx: Tx, p: { limit: number; hostHandle?: string | null }): Promise<LatestRan[]> {
+  const where: SQL[] = [isNull(draws.voidedAt), eq(breaks.status, "drawn"), eq(breaks.kind, "main"), isNull(users.bannedAt)];
+  if (p.hostHandle) where.push(sql`lower(${users.handle}) = lower(${p.hostHandle})`);
+  const rows = (await tx.select({
     breakId: breaks.id, title: breaks.title, lineCount: breaks.lineCount, ranking: draws.ranking, ranAt: draws.createdAt,
     kitDark: hostProfiles.kitDark, kitLight: hostProfiles.kitLight,
   })
     .from(draws).innerJoin(breaks, eq(breaks.id, draws.breakId)).innerJoin(users, eq(users.id, breaks.hostId))
     .leftJoin(hostProfiles, eq(hostProfiles.userId, breaks.hostId))
-    .where(and(isNull(draws.voidedAt), eq(breaks.status, "drawn"), eq(breaks.kind, "main"), isNull(users.bannedAt)))
-    .orderBy(desc(draws.createdAt), desc(draws.id)).limit(1);
-  if (!r || r.ranking.length === 0) return null;
-  const ranks = await tx.selectDistinct({ rank: prizes.rank }).from(prizes)
-    .where(and(eq(prizes.breakId, r.breakId), lte(prizes.rank, 3))).orderBy(asc(prizes.rank));
-  const cells = (await feedThumbs(tx, [r.breakId])).get(r.breakId) ?? [];
-  return {
+    .where(and(...where)).orderBy(desc(draws.createdAt), desc(draws.id)).limit(p.limit)).filter((r) => r.ranking.length > 0);
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.breakId);
+  const ranks = await tx.selectDistinct({ breakId: prizes.breakId, rank: prizes.rank }).from(prizes)
+    .where(and(inArray(prizes.breakId, ids), lte(prizes.rank, 3))).orderBy(asc(prizes.rank));
+  const thumbs = await feedThumbs(tx, ids);
+  return rows.map((r) => ({
     breakId: r.breakId, title: r.title, lineCount: r.lineCount, topLine: r.ranking[0], ranAt: r.ranAt,
     kit: kitFor({ kitDark: r.kitDark, kitLight: r.kitLight }),
     heat: heatStep(0, r.lineCount, true), // a ran break is past Closed: the lamp is frozen at its top step
-    places: placesOf(r.ranking, ranks.map((x) => x.rank)),
-    cells,
-  };
+    places: placesOf(r.ranking, ranks.filter((x) => x.breakId === r.breakId).map((x) => x.rank)),
+    cells: thumbs.get(r.breakId) ?? [],
+  }));
+}
+
+/** The landing hero (Mosaic §8): the most recent main break that ran. The first row of ranBreaks, so the hero and the "Just ran" row cannot disagree. */
+export async function latestRanBreak(tx: Tx): Promise<LatestRan | null> {
+  return (await ranBreaks(tx, { limit: 1 }))[0] ?? null;
 }

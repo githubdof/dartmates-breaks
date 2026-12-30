@@ -34,7 +34,9 @@ type Props = {
   disabledOpen?: boolean;
   /** Straight fill or not open: open cells cannot be selected. */
   readOnly?: boolean;
-  onPress?: (n: number) => void;
+  onPress?: (n: number, e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** The cell the viewer just selected by a tap (its brackets pop once); null after a deselect and for a restored selection. */
+  popped?: number | null;
   onKeyDown?: (e: React.KeyboardEvent<HTMLDivElement>) => void;
   /** The roving tab stop, owned by the caller (arrow keys). Falls back to the first selected, then the first open cell. */
   focusNumber?: number | null;
@@ -49,7 +51,7 @@ type Props = {
  * box-shadow spread into the page gutter (globals.css .board-frame), so the grid keeps its full width. Bonus lines sit
  * on their own wired row below the frame (recorded ruling 18).
  */
-export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT, heat = null, selected, struck, disabledOpen = false, readOnly = false, onPress, onKeyDown, focusNumber: rovingNumber = null, moments, from }: Props) {
+export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT, heat = null, selected, struck, disabledOpen = false, readOnly = false, onPress, popped, onKeyDown, focusNumber: rovingNumber = null, moments, from }: Props) {
   const tier = gridTier(lineCount);
   const numbered = cells.filter((c) => !c.bonus);
   const bonus = cells.filter((c) => c.bonus);
@@ -75,6 +77,7 @@ export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT,
         from={from?.get(c.number)}
         disabled={disabled}
         onPress={onPress}
+        pop={c.number === popped}
         testId={onPress ? `cell-${c.number}` : undefined}
         tabIndex={onPress ? (c.number === focusNumber ? 0 : -1) : undefined}
       />
@@ -84,7 +87,11 @@ export function Grid({ cells, lineCount, label, view = "kit", kit = DEFAULT_KIT,
   return (
     <div role="group" aria-label={label} onKeyDown={onKeyDown} data-view={view} style={kitVars(kit)} className={`@container relative w-full ${GRID_MAX_W[tier]} touch-manipulation`}>
       {heat !== null && <span aria-hidden data-testid="lamp" className="board-lamp" style={lampLayer(heat)} />}
-      <div data-grid-rows data-testid="board-frame" className={`board-frame relative grid ${GRID_COLS[tier]}`}>{numbered.map(renderCell)}</div>
+      {/* A closed board is glazed (Enamel §5.5): one static band, the frame's last child, so the first children stay cells. */}
+      <div data-grid-rows data-testid="board-frame" data-glazed={heat === 4 || undefined} className={`board-frame relative grid ${GRID_COLS[tier]}`}>
+        {numbered.map(renderCell)}
+        {heat === 4 && <span aria-hidden className="board-glaze"><i /></span>}
+      </div>
       {bonus.length > 0 && (
         <>
           <p className="mt-6 text-micro font-medium text-[var(--board-text-2)]">Bonus</p>

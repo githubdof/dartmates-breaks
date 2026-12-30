@@ -1,13 +1,16 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { verifyInputs, type PublicInputs } from "@/crypto/verify";
 import { Button } from "@/components/button";
 import { CopyField } from "@/components/copy-field";
+import { Icon } from "@/components/icon";
 
 type Checked = { ok: boolean; reasons: string[] };
 const never = () => () => {};
 const onServer = () => null;
+/** The shield's check is cut out of it: on this card the cut shows the card, not the wall. */
+const ON_CARD = { "--icon-key": "var(--card)" } as CSSProperties;
 /** The automatic check, once per inputs object, in the browser only: the server renders the checking line instead. */
 const checked = new WeakMap<PublicInputs, Checked>();
 function checkOnce(inputs: PublicInputs): Checked {
@@ -34,7 +37,7 @@ export function Verify({ inputs, seed, relayUrl }: { inputs: PublicInputs; seed:
     <section className="mt-6 space-y-3">
       <p data-testid="verify-status" role="status" className={state && !state.ok ? "inline-block rounded-input bg-card px-2 font-semibold text-red" : "font-semibold text-[color:var(--board-text)]"}>{status}</p>
       <details className="rounded-card border border-wire bg-card text-ink">
-        <summary data-testid="verify-fold" className="flex min-h-11 cursor-pointer items-center px-4 font-semibold">Check it yourself</summary>
+        <summary data-testid="verify-fold" style={ON_CARD} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 font-semibold"><Icon name="shield" size={22} />Check it yourself</summary>
         <div className="space-y-4 px-4 pb-4">
           <p className="max-w-[65ch] text-small text-ink-2">This recomputes the draw in your browser from the published inputs. Anyone can do the same with the verify script.</p>
           <Button variant="secondary" onClick={() => setState(verifyInputs(inputs))} data-testid="verify-run">Run the check again</Button>

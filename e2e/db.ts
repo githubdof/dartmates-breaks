@@ -36,6 +36,23 @@ export async function ageClaims(breakId: string, numbers: number[], hours: numbe
   });
 }
 
+/**
+ * `n` open 4-line breaks of one host, line 1 of each claimed (unpaid) by one buyer: twenty strips on /me would take the
+ * composer minutes. Inserted as drafts, then opened, as the unit fixtures do. `longTitle` goes on the first break.
+ */
+export async function seedOpenBreaks(hostHandle: string, buyerHandle: string, n: number, title: string, longTitle?: string): Promise<void> {
+  await withDb(async (sql) => {
+    for (let i = 0; i < n; i++) {
+      const [b] = await sql<{ id: string }[]>`insert into breaks (host_id, title, line_count, line_price_cents, status)
+        select id, ${i === 0 && longTitle ? longTitle : `${title} ${i + 1}`}, 4, 500, 'draft' from users where handle = ${hostHandle} returning id`;
+      await sql`update breaks set status = 'open', opened_at = now() - make_interval(mins => ${i}::int), seed_commitment = ${"ab".repeat(32)}, first_claimed_at = now() where id = ${b.id}::uuid`;
+      await sql`insert into lines (break_id, number) select ${b.id}::uuid, generate_series(1, 4)`;
+      await sql`update lines set owner_id = (select id from users where handle = ${buyerHandle}), claimed_at = now(), price_cents = 500
+        where break_id = ${b.id}::uuid and number = 1`;
+    }
+  });
+}
+
 // Storage, for what the UI cannot show: which objects exist. The e2e reaches it with the service-role key from
 // .env.local, never through photoStorage() (that module imports server-only, which cannot load in Playwright).
 export const BUCKET_NAMES = ["incoming", "photos-draft", "photos", "photo-archive"] as const;

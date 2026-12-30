@@ -9,11 +9,12 @@ import { env } from "@/lib/env";
 import { appendEvent } from "@/domain/events";
 import type { Caller } from "@/domain/types";
 
-type UserRow = Pick<typeof users.$inferSelect, "id" | "role" | "handle" | "displayName" | "ageConfirmedAt" | "bannedAt">;
-/** What syncUser returns: the caller fields plus the email, so the shell needs no second query. */
+/** The caller fields, plus the flight colour for the shell's avatar (Enamel §5.4): one select, no second query. */
+type UserRow = Pick<typeof users.$inferSelect, "id" | "role" | "handle" | "displayName" | "ageConfirmedAt" | "bannedAt" | "flightColour">;
+/** What syncUser returns: the row plus the email, so the shell needs no second query. */
 export type SessionUser = UserRow & { email: string };
 
-export function toCaller(u: UserRow): Caller {
+export function toCaller(u: Omit<UserRow, "flightColour">): Caller {
   return { id: u.id, role: u.role as Caller["role"], onboarded: !!(u.handle && u.displayName && u.ageConfirmedAt), banned: u.bannedAt !== null };
 }
 
@@ -34,7 +35,7 @@ export const LAST_SEEN_EVERY = "5 minutes";
  * the upsert run, and its `setWhere` still skips the write if a concurrent request just made it.
  */
 export async function syncUser(tx: Tx, id: string, email: string, promote: boolean): Promise<SessionUser> {
-  const cols = { id: users.id, email: users.email, role: users.role, handle: users.handle, displayName: users.displayName, ageConfirmedAt: users.ageConfirmedAt, bannedAt: users.bannedAt };
+  const cols = { id: users.id, email: users.email, role: users.role, handle: users.handle, displayName: users.displayName, ageConfirmedAt: users.ageConfirmedAt, bannedAt: users.bannedAt, flightColour: users.flightColour };
   if (!promote) {
     const [cur] = await tx.select({ ...cols, due: sql<boolean>`${users.lastSeenAt} is null or ${users.lastSeenAt} < now() - ${LAST_SEEN_EVERY}::interval or ${users.email} <> ${email}` })
       .from(users).where(sql`${users.id} = ${id}`);

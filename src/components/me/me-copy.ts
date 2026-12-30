@@ -3,6 +3,7 @@ import type { CellData } from "@/components/grid/cell-label";
 import type { Owe } from "@/components/break/use-pay-sheet";
 import { joinAnd, ordinal } from "@/lib/list";
 import type { PhotoSrc } from "@/photos/urls";
+import type { Kit } from "@/domain/flights";
 
 /**
  * Where the viewer's lines in one break stand: cancelled first, then wins (an unanswered choice, shipped, else the best
@@ -22,6 +23,21 @@ export function stateLine(g: Pick<MyBreak, "status" | "unsent" | "sent" | "award
   return "Paid.";
 }
 
+export type StateIcon = "clock" | "sent" | "check" | "box";
+
+/**
+ * The icon before the state line on a /me strip (Enamel §5.5), in stateLine's order. Nothing decorates a win, a choice
+ * to name or a cancelled break: those lines stand as words alone.
+ */
+export function stateIcon(g: Pick<MyBreak, "status" | "unsent" | "sent" | "awards">): StateIcon | null {
+  if (g.status === "cancelled") return null;
+  if (g.awards.some((a) => a.choice && a.pickedAt === null)) return null;
+  if (g.awards.length > 0) return g.awards.every((a) => a.shippedAt) ? "box" : null;
+  if (g.unsent.length > 0) return "clock";
+  if (g.sent.length > 0) return "sent";
+  return "check";
+}
+
 export const howToPayLabel = (hostName: string) => `How to pay ${hostName}`;
 
 /**
@@ -39,6 +55,10 @@ export type MyBreakCardProps = {
   breakId: string; title: string; status: string; hostName: string; payee: string;
   handles: { venmo?: string; paypal?: string }; instructions: string; commitment: string | null;
   cells: CellData[]; stateLine: string; owe: Owe | null;
+  /** The host's kit: the strip's felt and its cut edge. */
+  kit: Kit;
+  /** The icon before the state line; null where the words stand alone (a win, a cancelled break). */
+  stateIcon: StateIcon | null;
   /** Set on a break that no longer asks for money but still lists unsent lines; null otherwise. */
   unpaidNote: string | null;
   /** The break's public lead photo, a decorative plate beside the title; null when it has none. */

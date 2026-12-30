@@ -49,7 +49,7 @@ describe("ogModel (Review Focus 4)", () => {
       caption: "3 to go, $5 a line",
       hostedBy: "Hosted by @jim",
       columns: 4,
-      kit: { dark: "blue", light: "yellow" },
+      kit: { dark: "blue", light: "yellow", cut: "halves" },
       heat: 2,
       cells: [
         { number: 1, tone: "open" }, { number: 2, tone: "taken" }, { number: 3, tone: "taken" },
@@ -63,6 +63,11 @@ describe("ogModel (Review Focus 4)", () => {
     expect(text).not.toContain("Jim-R");
     expect(m.cells.every((c) => Object.keys(c).sort().join() === "number,tone")).toBe(true);
   });
+  it("carries the crest's cut inside the kit and no badge, form or standing key (§9 row 23)", () => {
+    const m = ogModel(page(lines), now)!;
+    expect(m.kit.cut).toBe("halves");
+    expect(JSON.stringify(m)).not.toMatch(/badge|form|standing/i);
+  });
   it("is null for a draft, whoever asks", () => {
     expect(ogModel(page([], { status: "draft" }), now)).toBeNull();
   });
@@ -70,7 +75,7 @@ describe("ogModel (Review Focus 4)", () => {
     // A full BreakPage, flights and handles included, goes in: the model is rebuilt from line state only.
     const m = ogModel(page(lines, {}, { dark: "petrol", light: "orange" }), now)!;
     expect(Object.keys(m).sort()).toEqual(["caption", "cells", "columns", "heat", "hostedBy", "kit", "photo", "title"]);
-    expect(m.kit).toEqual({ dark: "petrol", light: "orange" });
+    expect(m.kit).toEqual({ dark: "petrol", light: "orange", cut: "halves" });
     expect(m.cells.every((c) => Object.keys(c).every((k) => ["number", "tone", "place"].includes(k)))).toBe(true);
     const text = JSON.stringify(m);
     for (const s of ["alice", ALICE, "pink", "slim", "flight", "holder", "Jim-R"]) expect(text, s).not.toContain(s);

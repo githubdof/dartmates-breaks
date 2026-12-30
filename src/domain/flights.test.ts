@@ -78,6 +78,14 @@ describe("the flight set (Mosaic §4)", () => {
     expect(flightOf({ flightColour: "sky", flightShape: "kite" })).toEqual({ colour: "sky", shape: "kite" });
     expect(() => flightOf({ flightColour: "red", flightShape: "kite" })).toThrow(/Unknown flight red-kite/);
   });
+
+  it("keeps cream numbers at 4.5:1 on every dark face under the board glaze (Enamel §5.2)", () => {
+    const tokens = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
+    const alpha = Number(/--gloss-full:\s*rgb\(255 255 255 \/ ([\d.]+)\)/.exec(tokens)?.[1]);
+    expect(alpha).toBe(0.1);
+    const glazed = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - alpha) + 255 * alpha).toString(16).padStart(2, "0")).join("")}`;
+    for (const c of DARK_COLOURS) expect(contrast(glazed(FLIGHT_COLOURS[c].face), CREAM), c).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("kits (Mosaic §4)", () => {

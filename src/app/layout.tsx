@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-input focus:bg-card focus:px-4 focus:py-3 focus:text-ink">
           Skip to content
         </a>
-        <AppHeader viewer={viewer ? { handle: viewer.handle, displayName: viewer.displayName, role: viewer.role } : null} />
+        <AppHeader viewer={viewer ? { handle: viewer.handle, displayName: viewer.displayName, role: viewer.role, flightColour: viewer.flightColour } : null} />
         <div id="content" tabIndex={-1} className="outline-none">{children}</div>
         <Footer />
         <TabBar role={viewer?.role ?? null} />

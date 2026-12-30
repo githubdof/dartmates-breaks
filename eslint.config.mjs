@@ -13,6 +13,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       ".superpowers/**", // gitignored scratch (probe scripts), not the app
+      ".claude/**", // agent worktrees and settings, not the app
     ],
   },
 ];

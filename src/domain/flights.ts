@@ -61,6 +61,8 @@ export function flightOf(u: { flightColour: string; flightShape: string }): Flig
 }
 
 export type Kit = { dark: FlightColour; light: FlightColour };
+/** How a crest divides its two enamels (Enamel §5.4). Halves only until the picker of phase 4. A type: no runtime list. */
+export type CrestCut = "halves";
 export const DEFAULT_KIT: Kit = { dark: "blue", light: "yellow" };
 
 /** The host's kit from host_profiles. None, a half-set pair or a pair in the wrong tiers reads as the default, Blue with Yellow. */
@@ -105,4 +107,7 @@ export const TOKENS = {
   boardText3: "#B3ADA3",
   red: "#C8102E",
   green: "#1E7A4C",
+  feltPetrol: "#053547",
+  feltBlue: "#14246E",
+  feltPlum: "#4A0E37",
 } as const;

@@ -24,7 +24,7 @@ export function parseFlight(form: FormData): { ok: true; input: FlightInput } | 
   const v = form.get("flight");
   const [colour, shape, extra] = typeof v === "string" ? v.split("-") : [];
   if (colour && shape && extra === undefined && isFlightColour(colour) && isFlightShape(shape)) return { ok: true, input: { colour, shape } };
-  return { ok: false, error: "Choose one of the 32 flights" };
+  return { ok: false, error: "Choose one of the 8 colours" };
 }
 
 /** FormData → updateHostKit input: radio groups "kitDark" (petrol, blue, plum) and "kitLight" (yellow, orange, lime, sky, pink). */

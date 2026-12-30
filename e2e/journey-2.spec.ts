@@ -132,7 +132,7 @@ test("draft with a choice and 2nd place, edited and opened on straight fill; bro
   await stranger.clock.install();
   await stranger.clock.pauseAt(new Date(Date.now() + 1000));
   await stranger.goto(`${url}/result`);
-  await expect(stranger.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#17161A"); // a wall route (Mosaic §8)
+  await expect(stranger.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#14246E"); // the host's felt (Enamel §5.5)
   await stranger.getByTestId("reveal-skip").click();
   await expect(stranger.locator("[data-won]")).toHaveCount(2);
   await expect(stranger.locator("[data-flight]")).toHaveCount(0);
@@ -188,6 +188,16 @@ test("draft with a choice and 2nd place, edited and opened on straight fill; bro
     return !!el && !!el.closest('[data-testid="board-frame"]') && !el.closest("[data-impact]") && !el.classList.contains("bc-dim");
   }).length);
   expect(strays).toBe(0);
+  // Enamel §9 row 8: at a landing, the only things animating on the stage are the stage itself (the 2 px kick and the
+  // lamp pulse), the hit cell and the dim; the glaze is out with the lights. No other cell gained an attribute.
+  const offList = await viewer.evaluate(() => document.getAnimations().filter((a) => {
+    const el = (a.effect as KeyframeEffect | null)?.target;
+    if (!el || !el.closest("[data-stage]")) return false;
+    return !(el.matches("[data-stage]") || el.closest("[data-impact]") || el.classList.contains("bc-dim") || el.closest(".board-glaze"));
+  }).length);
+  expect(offList).toBe(0);
+  expect(await viewer.evaluate(() => [...document.querySelectorAll("[data-cell]")].filter((c) => c.hasAttribute("data-impact") || c.hasAttribute("data-moment") || c.hasAttribute("data-pop")).length)).toBe(1);
+  expect(await viewer.evaluate(() => document.querySelectorAll(".fx-layer > :not([data-fx='ring'])").length)).toBe(0);
   await expect(viewer.locator('[role="status"][aria-live="polite"]').filter({ hasText: "takes" })).toContainText(/^Line \d+\. @\S+ takes 2nd place\.$/);
   const chipsAtThrow = await viewer.getByTestId("deal").locator("li").allTextContents();
   // Skip ends it in one step: every bull in the DOM (two prizes, two places), the lights up, the top-spot call.

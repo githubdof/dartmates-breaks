@@ -1,6 +1,7 @@
 import { sql, eq, asc, and, inArray, isNull, isNotNull } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { awards, breakItems, breaks, draws, events, lines, users, hostProfiles } from "@/db/schema";
+import { kitFor, type Kit } from "@/domain/flights";
 import { isOverdue } from "./rules";
 import { buyerStatus, compareLedger, type BuyerStatus } from "./ledger";
 
@@ -13,7 +14,8 @@ export type MyAward = { rank: number; itemName: string | null; choice: boolean; 
 export type MyBreak = {
   breakId: string; title: string; status: string; openedAt: Date | null; lineCount: number; linePriceCents: number;
   seedCommitment: string | null; paymentWindowHours: number; paymentInstructions: string;
-  host: { id: string; handle: string | null; displayName: string | null; paymentHandles: { venmo?: string; paypal?: string } };
+  /** `kit`: the host's kit, or the default while they have not picked one; /me draws each break as a strip of its felt. */
+  host: { id: string; handle: string | null; displayName: string | null; paymentHandles: { venmo?: string; paypal?: string }; kit: Kit };
   lines: { number: number; state: MyLineState; bonus: boolean }[];
   unsent: number[]; sent: number[]; paid: number[];
   /** Unsent unpaid lines only: a sent line waits on the host and is not owed twice (design §5.4). */
@@ -43,6 +45,7 @@ export async function myLines(tx: Tx, userId: string, now: Date): Promise<MyBrea
     lineCount: breaks.lineCount, linePriceCents: breaks.linePriceCents, seedCommitment: breaks.seedCommitment,
     paymentWindowHours: breaks.paymentWindowHours, paymentInstructions: breaks.paymentInstructions,
     hostId: users.id, hostHandle: users.handle, hostDisplayName: users.displayName, paymentHandles: hostProfiles.paymentHandles,
+    kitDark: hostProfiles.kitDark, kitLight: hostProfiles.kitLight,
     number: lines.number, claimedAt: lines.claimedAt, sentAt: lines.sentAt, paidAt: lines.paidAt, priceCents: lines.priceCents, isBonus: lines.isBonus,
   }).from(lines).innerJoin(breaks, eq(breaks.id, lines.breakId)).innerJoin(users, eq(users.id, breaks.hostId))
     .leftJoin(hostProfiles, eq(hostProfiles.userId, breaks.hostId))
@@ -82,7 +85,7 @@ export async function myLines(tx: Tx, userId: string, now: Date): Promise<MyBrea
       g = {
         breakId: r.breakId, title: r.title, status: r.status, openedAt: r.openedAt, lineCount: r.lineCount, linePriceCents: r.linePriceCents,
         seedCommitment: r.seedCommitment, paymentWindowHours: r.paymentWindowHours, paymentInstructions: r.paymentInstructions,
-        host: { id: r.hostId, handle: r.hostHandle, displayName: r.hostDisplayName, paymentHandles: r.paymentHandles ?? {} },
+        host: { id: r.hostId, handle: r.hostHandle, displayName: r.hostDisplayName, paymentHandles: r.paymentHandles ?? {}, kit: kitFor(r) },
         lines: [], unsent: [], sent: [], paid: [], owedCents: 0, payBy: null, late: false,
         awards: awardsOf.get(r.breakId) ?? [], ranAt: ra, earlier: false, firstUnsent: null, endedAt,
       };

@@ -88,7 +88,11 @@ What gets quieter so this can carry the page: the wall is neutral near-black; th
 no texture, no sheen, no title underline; the ledger, sheets, forms, `/host` and the claim bar stay on
 today's bright paper with no new motion beyond the count's text swap.
 
+> Superseded by Enamel (2026-12-09), phase 1: `/b/{id}` and its result page carry a felt texture, and a closed board carries one static glaze band (`2026-12-09-game-feel-design.md` §5.1, §5.5).
+
 ## 3. Rules the design carries
+
+> Superseded by Enamel (2026-12-09), phase 2: sound, vibration and confetti are allowed on `/b/{id}` and its result page, only through `feel()` and under its gates (sound off until asked for; vibration only for the viewer's own gesture; confetti twice only, for a full board and a completed draw). "Nothing travels across the cells" is replaced by a fixed list of pieces that may: one claim dart, one paid check mark, the reveal's dart with two ghosts, one impact ring, the glaze pass, confetti. Nothing cycles or highlights numbers in sequence, and a random claim is never staged (`2026-12-09-game-feel-design.md` §3 L1 to L4 and K4, §4).
 
 - **Play borrows from darts as a sport**: the board, the flight, the throw, the caller, the checkout
   countdown, league records. **Nothing comes from games of chance**: no wheels, reels, flips, scratches,
@@ -153,6 +157,8 @@ sections name the token.
 
 ### The flight set: eight colours in two tiers, four dart shapes (32 flights)
 
+> Superseded by Enamel (2026-12-09), phase 1: the four shapes are no longer drawn anywhere. A member's mark is their colour and an initials tag; the stored shape is kept untouched (`2026-12-09-game-feel-design.md` §4a).
+
 | Tier | Name | Face | Number ink | Contrast at 18 px / 600 |
 |---|---|---|---|---|
 | Dark | Petrol | `#0B5E7A` | `--board-cream` | 6.8:1 |
@@ -207,6 +213,10 @@ never `border` or `padding`. `--kit-dark` and `--kit-light` are set per break fr
 Next to "Hosted by @jim" sits a 20 × 10 px swatch split dark | light. There is no title underline. Default
 kit for a host without a choice: Blue with Yellow. Hosts set it on `/account` (host section); `/host/new`
 nudges a host who has not.
+
+> Superseded by Enamel (2026-12-09), phase 1: the 20 × 10 px swatch is replaced by the halves crest, 20 px before "Hosted by" and 32 px on the result page (`2026-12-09-game-feel-design.md` §5.4).
+
+> Superseded by Enamel (2026-12-09), phase 3: the crest also stands on feed strips (20 px), on the host profile (64 px, in place of the initial disc) and on `/host` (32 px); the header is the opaque felt or wall with a cream wordmark on every wall route, with the viewer's dart avatar; on the link preview (§6) the 40 × 20 swatch beside "Hosted by" is a 40 px halves crest and the background is the host's felt, not the wall (`2026-12-09-game-feel-design.md` §5.4, §5.5, §5.6).
 
 ### Type
 
@@ -318,6 +328,8 @@ column count. The 50-line budget and the bonus-line rule are unchanged. Empty sl
 
 ### States, shape first
 
+> Superseded by Enamel (2026-12-09), phase 1: the Glyph column below is replaced by the initials tag in the member view and by nothing in the kit view; open cells are recessed and paid faces raised (`2026-12-09-game-feel-design.md` §4a, §5.5).
+
 | State | Face | Number | Glyph (top-right) | Extra mark |
 |---|---|---|---|---|
 | Open | cream | ink | none | none |
@@ -385,6 +397,8 @@ and `/account` show your stored flight. The shapes are recomputed from the curre
 a later holder's shape back; that change sets still.
 
 ### Legend and "show mine"
+
+> Superseded by Enamel (2026-12-09), phase 1: the legend's mini cells are 20 px from 390 px wide (16 px at 360) and draw no glyph and no tag (`2026-12-09-game-feel-design.md` §4a, §5.5).
 
 Member legend: open, taken, sent, paid, yours, each drawn as a mini cell beside its word (paid has no single
 colour, so its mini cell is in the viewer's own colour). The "sent" mini cell is drawn as yours, sent (ring,
@@ -493,6 +507,8 @@ This section replaces the first design's §3 Motion in full. Carried over from i
 draw**. Durations and easings are the §4 tokens. Caps count cells animating at once; cells past a cap set
 still.
 
+> Superseded by Enamel (2026-12-09), phase 2: in "Claim commits (yours)" the 160 ms drop and its 50 ms stagger are replaced. For lines the viewer chose, one dart flies from the Claim button to the lowest-numbered line over `--dur-fly` and cell i then sets at 180 + 50 × i ms with the shipped squash and glint; a random claim sets every cell at once with no flight. Sheets and toasts rise 8 px over `--dur-sheet`; a full board gets one glaze pass. The rest of this table stands, and `2026-12-09-game-feel-design.md` §6.2 adds to it row for row.
+
 | Moment | What changes on screen | Duration and easing | Stagger and cap | Reduced motion | Announced (polite) |
 |---|---|---|---|---|---|
 | Select (tap, before claim) | The cell dips under the thumb; the brackets appear at once; the bar total updates at once. | `scale(.94)` over `--dur-press` `--ease-out` on pointerdown; back over `--dur-unpress` `--ease-over`. | One cell. | No scale. | The bar's region: "3 lines selected, $15". |
@@ -529,6 +545,8 @@ Caller copy (complete; nothing else is shown in the banner, and banners show one
 
 The same lines for every viewer. Never "You", never the prize or its value.
 
+> Superseded by Enamel (2026-12-09), phase 2: in the list below, "anything that travels across the cells" and "confetti, sound, vibration, flashing or strobing" are replaced by the never list in `2026-12-09-game-feel-design.md` §9. Still never: flashing or strobing (one lamp pulse per landing, at most three per reveal, more than a second apart), a bigger show for any place, anything staged for a number the server chose. Every other entry stands.
+
 Never (acceptance criteria, each with a test or a review check): cycle, flicker or highlight candidate
 numbers, including for Pick for me, Claim 1 random and Take the last 3 (a random pick just lands); a dart
 that wanders, curves, wobbles, lands beside a line or bounces out; any copy or motion that changes with the
@@ -548,6 +566,12 @@ Reveal timing stays as pure functions in `reveal-plan.ts`. `theme-color` is set 
 the in-app browser never flashes white.
 
 ## 8. Screens
+
+> Superseded by Enamel (2026-12-09), phase 1: `/b/{id}` and `/b/{id}/result` no longer share `--board-wall`; each takes the host's felt (petrol, blue or plum) as its background and `theme-color` (`2026-12-09-game-feel-design.md` §5.5). The other wall routes are unchanged.
+
+> Superseded by Enamel (2026-12-09), phase 2: "sheets … no new motion" no longer holds. Every sheet and toast rises 8 px over `--dur-sheet` (a sheet still closes at once); the result page gains a sound plate beside Replay, with Share in the same row, and Replay reads "Replay"; every route gains the header's speaker button and the footer's "Sound and vibration" link. `/host` and the ledger keep their layout and load no fx layer and no confetti (`2026-12-09-game-feel-design.md` §5.6, §6.2, §7).
+
+> Superseded by Enamel (2026-12-09), phase 3: `/h/{handle}` is no longer on the neutral wall: it takes its host's felt, with a 64 px crest and two stat plates in place of the kit board and the record sentence. `/me` is no longer paper with no kit: it is a wall route (`theme-color` `#17161A`) and each break is a strip of its host's felt, with the viewer's own cells and nobody else's. Feed cards and the landing hero are strips of their host's felt, and a short feed shows a "Just ran" row. `/host`, the ledger and sheets are no longer "unchanged": they stay paper with the same layout and gain plate buttons, the crest on `/host` and a raised mark before the ledger's Paid word. The result says how long after the board closed the draw ran (`2026-12-09-game-feel-design.md` §4, §5.5, §5.6).
 
 Wall routes, each with the `--board-wall` page background on `html` and `body` (so overscroll never shows
 paper) and `theme-color` set to the `--board-wall` value through a route `viewport` export: `/b/{id}`,
@@ -609,6 +633,10 @@ the `--paper` value as `theme-color` (`/host`, `/me`, `/account`, `/host/new`, s
 
 ## 9. Game structure (records, not rewards)
 
+> Superseded by Enamel (2026-12-09), phase 2: the ledger named below gains one thing, the answer to the host's own Paid tap: one `tick` and one 10 ms buzz, called first in the click handler and never awaited, with the row changing when the action answers, as shipped. Nothing celebrates on a host surface. The structure itself (the records below) is not changed by phase 2 (`2026-12-09-game-feel-design.md` §3 K8, §6.2).
+
+> Superseded by Enamel (2026-12-09), phase 3: on `/h/{handle}` the host record sentence is two stat plates (breaks run, draws verified) once a break has run, over "On Breaks since Dec 2026." and the stall line; "No breaks run yet." and the ledger header's sentence stay. `/me` is no longer a plain history only: current breaks are strips of their host's felt, above the history. Still no totals of lines, money or wins (`2026-12-09-game-feel-design.md` §4, §5.6).
+
 - The checkout count "12 to go" in the bar, the feed card, the link-preview caption and anywhere else a count
   appears. "19 of 50 left" is retired.
 - The host record on `/h/{handle}` and the ledger header: "41 breaks run since Mar 2026. 40 draws verified."
@@ -668,6 +696,8 @@ rule; applied to the local, `breaks_test` and `breaks_e2e` databases):
 - Account deletion (platform §12 runbook): anonymisation keeps the flight columns; they are not personal data.
 
 ## 11. Accessibility and performance floor
+
+> Superseded by Enamel (2026-12-09), phase 2: "no canvas, particles, … audio, vibration" is replaced by one lazy confetti canvas, one lazy fx layer and lazy synthesised voices (no audio asset), all outside first-load JS; still no blur and no animation library. The first-load JS allowance on `/b/[id]` is the base plus 6,144 B, checked by `pnpm budget`, which also forbids the four lazy markers in the first load (`2026-12-09-game-feel-design.md` §10, §11).
 
 - WCAG 2.1 AA; axe clean on the member view, the kit view, the result page, `/account` and the host's break
   view with an overdue line. Flight contrast is asserted in `flights.test.ts`, because axe marks text over

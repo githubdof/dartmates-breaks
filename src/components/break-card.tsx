@@ -1,23 +1,27 @@
 import Link from "next/link";
 import type { FeedBreak, ThumbCell } from "@/domain/breaks/feed";
 import { formatMoney } from "@/lib/money";
-import { hostedByText, toGoText, trustText } from "@/components/break/frame-copy";
+import { toGoText, trustText } from "@/components/break/frame-copy";
 import { KitThumb } from "@/components/kit-thumb";
 import { kitThumbCells } from "@/components/kit-thumb-model";
 import { Plate } from "@/components/photos/plate";
+import { Crest } from "@/components/crest";
+import { stripAttrs } from "@/components/strip";
 import type { PhotoSrc } from "@/photos/urls";
 
 /**
- * A feed card on the wall (Mosaic §8): the kit-framed thumbnail under the break's lamp, then the title, "12 to go",
- * "$5 a line" and the host. No fill bar: the framed thumbnail is the fill. The feed, the landing page and the host
+ * A feed card (Mosaic §8; Enamel §5.6): a strip of its host's felt, the card's one link. The kit-framed thumbnail under
+ * the break's lamp, then the title, "12 to go" in Big Shoulders, "$5 a line" and the host behind their 20 px crest. No fill bar: the framed thumbnail is the fill. The feed, the landing page and the host
  * profile all use it, so every card is framed in its own host's kit. With a lead photo the plate takes the thumbnail's
  * 108 px slot and the kit board shrinks to the corner, so the fill still shows and the caption never moves.
+ * `hostLine={false}` on the host's own profile, where the page heading already names the host. The line reads as
+ * hostedByText does; the record is one inline block, so in a narrow strip "New host." drops to its own line whole.
  */
-export function BreakCard({ b, cells, photo }: { b: FeedBreak; cells: ThumbCell[]; photo?: PhotoSrc | null }) {
+export function BreakCard({ b, cells, photo, hostLine = true }: { b: FeedBreak; cells: ThumbCell[]; photo?: PhotoSrc | null; hostLine?: boolean }) {
   const hostRef = b.host.handle ? `@${b.host.handle}` : b.host.displayName ?? "the host";
   return (
     <li data-testid="break-card">
-      <Link href={`/b/${b.id}`} className="flex items-center gap-3 py-2">
+      <Link href={`/b/${b.id}`} className="strip flex items-center gap-3" {...stripAttrs(b.kit)}>
         <span data-testid="card-media" className={`relative block w-[108px] shrink-0${photo ? " h-[108px]" : ""}`}>
           {photo ? (
             <>
@@ -30,12 +34,17 @@ export function BreakCard({ b, cells, photo }: { b: FeedBreak; cells: ThumbCell[
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 font-semibold" style={{ color: "var(--board-text)" }}>{b.title}</span>
+          <span data-clamp className="line-clamp-2 font-semibold">{b.title}</span>
           <span className="flex flex-wrap items-baseline gap-x-3">
-            <span className="font-condensed text-[20px] leading-6 font-semibold tabular" style={{ color: "var(--board-text)" }}>{toGoText(b.open)}</span>
+            <span className="font-shoulders text-count tabular">{toGoText(b.open)}</span>
             <span className="text-small" style={{ color: "var(--board-text-2)" }}>{formatMoney(b.linePriceCents)} a line</span>
           </span>
-          <span className="text-small" style={{ color: "var(--board-text-3)" }}>{hostedByText(hostRef, trustText(b.host))}</span>
+          {hostLine && (
+            <span className="flex items-start gap-1.5 text-small" style={{ color: "var(--board-text-3)" }}>
+              <Crest kit={b.kit} size={20} />
+              <span className="min-w-0">{`Hosted by ${hostRef}. `}<span className="inline-block">{`${trustText(b.host)}.`}</span></span>
+            </span>
+          )}
         </span>
       </Link>
     </li>

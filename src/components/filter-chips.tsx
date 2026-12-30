@@ -10,7 +10,7 @@ export function FilterChips<T extends string>({ options, value, onChange, label 
         const on = o.value === value;
         return (
           <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={radioTabIndex(on, i, anyOn)} onClick={() => onChange(o.value)}
-            className={`min-h-11 shrink-0 rounded-full border px-4 text-small font-medium ${on ? "border-ink bg-ink text-card" : "border-wire-strong bg-card text-ink"}`}>
+            className={`chip min-h-11 shrink-0 rounded-full border px-4 text-small font-medium ${on ? "border-ink bg-ink text-card" : "border-wire-strong bg-card text-ink"}`}>
             {o.label}{o.count !== undefined ? <span className="ml-1.5 tabular">{o.count}</span> : null}
           </button>
         );

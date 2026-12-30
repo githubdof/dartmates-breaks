@@ -122,7 +122,15 @@ const RE = {
   gold: /\bgold(?:en)?\b/i,
   oddsRatio: /\b\d+\s+in\s+\d+\b/i,
   winTotals: /\b(win totals?|total wins|\d+\s+wins)\b/i,
+  // Enamel §9 rows 24 and 25.
+  chance: /\b(spin(?:s|ning)?|wheels?|reels?|roulette|slot machines?|scratch[- ]?offs?|scratch cards?|near[- ]miss(?:es)?|so close|loot|myster(?:y|ies|ious)|unbox(?:es|ed|ing)?|pack openings?|casinos?|gambl(?:e|es|ed|ing|er|ers)|wagers?|stakes?|chances?|rare|legendary|epic)\b/i,
+  arcade: /\b(xp|combos?|multipliers?|leaderboards?|league tables?|troph(?:y|ies))\b/i,
+  urgency: /\b(ends in|days? left|last chance|hurry|don't miss)\b/i,
 };
+// Enamel §9 row 26: over the progress and feel copy modules only. Not in RE: the photo tests below run every RE rule
+// over sentences that name the top spot.
+const RE_FEEL = { spendReward: /\b(more lines|lines bought|spend|spent|buy|bought|wins?|won|winner|prize|top spot)\b|[$£€]\s?\d|\b\d+\s?(?:dollars?|cents?|usd)\b/i };
+const REWARD_COPY = /(progress|feel|reveal)-copy\.ts$/;
 
 describe("copy audit, Mosaic (spec §3, Plan C Global Constraints)", () => {
   it("never names heat: hot, heat, warm, fire, cold, on fire, filling fast, in any word form", () => {
@@ -174,10 +182,23 @@ describe("copy audit, Mosaic (spec §3, Plan C Global Constraints)", () => {
     expect(copyHits(/\b(filled|drawing|drawn)\b/i, errors)).toEqual([]);
     expect(/\b(filled|drawing|drawn)\b/i.test("This break has already been drawn")).toBe(true);
   });
+  it("never borrows a word from a game of chance (Enamel §9 row 24)", () => expect(copyHits(RE.chance)).toEqual([]));
+  it("has no arcade words and no urgency (Enamel §9 row 25)", () => { expect(copyHits(RE.arcade)).toEqual([]); expect(copyHits(RE.urgency)).toEqual([]); });
+  it("never names spending or winning in the feel and progress copy (Enamel §9 row 26)", () => {
+    const reward = segments.filter((g) => REWARD_COPY.test(g.path));
+    expect(reward.some((g) => g.path === "src/lib/feel-copy.ts")).toBe(true);
+    expect(reward.some((g) => g.path === "src/app/b/[id]/result/reveal-copy.ts")).toBe(true); // Replay and the sound plate
+    expect(copyHits(RE_FEEL.spendReward, reward)).toEqual([]);
+  });
+  it("lists feel-copy.ts and progress-copy.ts as copy modules (Enamel §9 row 27)", () => {
+    expect(COPY_MODULE.test("src/lib/feel-copy.ts")).toBe(true);
+    expect(COPY_MODULE.test("src/domain/progress/progress-copy.ts")).toBe(true);
+    expect(REWARD_COPY.test("src/lib/feel-copy.ts") && REWARD_COPY.test("src/domain/progress/progress-copy.ts")).toBe(true);
+  });
   it("keeps every copy module in COPY_MODULE (a new *copy*.ts fails here until it is listed)", () => {
     const unlisted = sources.map((s) => s.path).filter((p) => /copy[^/]*\.ts$/.test(p) && !COPY_MODULE.test(p));
     expect(unlisted).toEqual([]);
-    for (const known of ["src/lib/share-text.ts", "src/components/break/claim-bar-state.ts", "src/app/b/[id]/result/reveal-plan.ts", "src/components/grid/board-moments.ts", "src/components/break/selection.ts", "src/domain/breaks/og.ts", "src/lib/network-note.ts", "src/app/account/actions.ts", "src/app/(auth)/login/messages.ts", "src/domain/photos/types.ts", "src/domain/photos/notice.ts", "src/components/photos/shrink.ts", "src/components/photos/strip-state.ts", "src/app/photos/actions.ts", "src/app/api/photos/finalise/route.ts"]) {
+    for (const known of ["src/lib/feel-copy.ts", "src/lib/share-text.ts", "src/components/break/claim-bar-state.ts", "src/app/b/[id]/result/reveal-plan.ts", "src/components/grid/board-moments.ts", "src/components/break/selection.ts", "src/domain/breaks/og.ts", "src/lib/network-note.ts", "src/app/account/actions.ts", "src/app/(auth)/login/messages.ts", "src/domain/photos/types.ts", "src/domain/photos/notice.ts", "src/components/photos/shrink.ts", "src/components/photos/strip-state.ts", "src/app/photos/actions.ts", "src/app/api/photos/finalise/route.ts"]) {
       expect(sources.some((s) => s.path === known), `${known} exists`).toBe(true);
       expect(COPY_MODULE.test(known), `${known} listed`).toBe(true);
     }
@@ -195,11 +216,16 @@ describe("copy audit, Mosaic (spec §3, Plan C Global Constraints)", () => {
       ["retired", ["19 of 50 left", "7 of 50 open", "Almost full", "You hold 3 lines", "Only 3 spots left.", "1 spot left", "Only 0 0 left."], ["12 to go", "You have line 4.", "You can hold 3", "Only 3 to go.", "Left to right"]],
       ["his", ["his break"], ["the host's break", "History"]],
       ["bet", ["Back this kit", "Your favourite", "Pick your side"], ["Backdrop", "Your kit"]],
+      ["chance", ["Spin the wheel", "A rare colour", "Your chance", "So close", "Mystery box", "Unbox it", "Epic", "Scratch-off", "Near miss", "Pack opening", "High stakes"], ["Spindle", "Wheelhouse", "Rarely", "Chancellor", "A mistake", "Reeling it in"]],
+      ["arcade", ["Earn XP", "Combo", "A 2x multiplier", "Leaderboard", "League table", "A trophy"], ["Expect it", "Combine them", "The league night"]],
+      ["urgency", ["Ends in 2 hours", "3 days left", "Last chance", "Hurry", "Don't miss it"], ["Sends in a minute", "Pay within 24 hours.", "Left to right", "Days ago"]],
     ];
     for (const [rule, bad, ok] of cases) {
       for (const t of bad) expect(RE[rule].test(t), `${rule} catches "${t}"`).toBe(true);
       for (const t of ok) expect(RE[rule].test(t), `${rule} lets "${t}" through`).toBe(false);
     }
+    for (const t of ["Buy more lines", "You spent $40", "3 wins", "Top spot", "The winner", "Costs 5 dollars"]) expect(RE_FEEL.spendReward.test(t), `spendReward catches "${t}"`).toBe(true);
+    for (const t of ["Sound on.", "Turn sound off", "Vibration off.", "A short buzz when you tap.", "Window", "Buyer", "Wonder"]) expect(RE_FEEL.spendReward.test(t), `spendReward lets "${t}" through`).toBe(false);
   });
   it("reads every copy shape: attributes, expressions, templates, concatenation, comments excluded", () => {
     const fixture = [

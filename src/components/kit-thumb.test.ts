@@ -106,4 +106,14 @@ describe("KitThumb", () => {
     expect(g).toContain("2.4px solid var(--green)");
     expect(g).toContain("2.4px dashed var(--green)");
   });
+  it("is glazed only when asked: one static band, the frame's last child, and nothing else changes", () => {
+    const plain = renderToStaticMarkup(createElement(KitThumb, { cells, kit, heat: 2, size: 96, glazed: false }));
+    expect(plain).toBe(h);
+    expect(h).not.toContain("board-glaze");
+    const g = renderToStaticMarkup(createElement(KitThumb, { cells, kit, heat: 2, size: 96, glazed: true }));
+    expect(g.match(/class="board-glaze"/g)).toHaveLength(1);
+    expect(g).toContain('<span aria-hidden="true" class="board-glaze"><i></i></span></span></span>');
+    expect(g.lastIndexOf("data-slot")).toBeLessThan(g.indexOf("board-glaze"));
+    expect(g.replace('<span aria-hidden="true" class="board-glaze"><i></i></span>', "")).toBe(h);
+  });
 });

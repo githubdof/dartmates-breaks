@@ -1,5 +1,6 @@
 import type { OgCell, OgModel } from "@/domain/breaks/og";
 import { FLIGHT_COLOURS, LAMP, TOKENS } from "@/domain/flights";
+import { FELT_THEME_COLOR, feltOf } from "@/app/wall";
 
 export const OG_SIZE = { width: 1200, height: 630 } as const;
 /** The grid box. The ×2 frame (24 px of spread) sits in the 64 px padding, leaving 40 px (§6). */
@@ -65,8 +66,8 @@ function Plate({ src, side }: { src: string; side: number }) {
 }
 
 /**
- * The 1200 × 630 preview (§6): the board in the host's kit on the wall under the lamp, then the title, caption, host and
- * wordmark. With the lead photo (`photo`, a data URI, and `m.photo` both set) a plate heads the text column, smaller on
+ * The 1200 × 630 preview (§6): the board in the host's kit on the host's felt under the lamp (Enamel §5.6; flat, the
+ * renderer has no texture), then the title, caption, host with their halves crest, and wordmark. With the lead photo (`photo`, a data URI, and `m.photo` both set) a plate heads the text column, smaller on
  * a ran break so the board and its bulls stay in front (photos spec §8.4); it never enters the board column.
  */
 export function ogImage(m: OgModel, photo: string | null = null) {
@@ -83,7 +84,7 @@ export function ogImage(m: OgModel, photo: string | null = null) {
   return (
     // The lamp lights the whole preview from over the board (26 % across, the board column's centre), so the glow
     // reaches past the frame and under the text; the alphas stay the spec's (0.06 to 0.20).
-    <div style={{ width: "100%", height: "100%", display: "flex", background: TOKENS.boardWall, backgroundImage: `radial-gradient(ellipse at 26% 50%, ${LAMP[m.heat]}, transparent 70%)` }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", background: FELT_THEME_COLOR[feltOf(m.kit)], backgroundImage: `radial-gradient(ellipse at 26% 50%, ${LAMP[m.heat]}, transparent 70%)` }}>
       <div style={{ display: "flex", width: GRID_PX + 2 * PAD, height: "100%", alignItems: "center", justifyContent: "center" }}>
         {/* Wires: the steel background through a 1 px margin around each cell (the renderer sizes boxes border-box,
             so the width adds the 1 px padding on each side or the last column wraps). The frame is the surround ×2. */}
@@ -105,9 +106,11 @@ export function ogImage(m: OgModel, photo: string | null = null) {
         <div style={{ display: "flex", fontFamily: "Big Shoulders Display", fontWeight: 800, fontSize: 40, color: TOKENS.boardText2 }}>{m.caption}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontFamily: "Barlow", fontWeight: 500, fontSize: 28, color: TOKENS.boardText3 }}>
           {m.hostedBy}
-          <div style={{ display: "flex", width: 40, height: 20 }}>
-            <div style={{ display: "flex", width: 20, height: 20, background: dark }} />
-            <div style={{ display: "flex", width: 20, height: 20, background: light }} />
+          {/* The host's crest (Enamel §5.4), halves, drawn with boxes: a steel rim, the dark enamel left, the light right.
+              No gloss and no keyline here. The renderer sizes boxes border-box: the 3 px rim leaves 34 px of enamel. */}
+          <div style={{ display: "flex", width: 40, height: 40, borderRadius: "50%", overflow: "hidden", border: `3px solid ${TOKENS.boardSteel}` }}>
+            <div style={{ display: "flex", width: 17, height: 34, background: dark }} />
+            <div style={{ display: "flex", width: 17, height: 34, background: light }} />
           </div>
         </div>
         <div style={{ display: "flex", fontFamily: "Barlow Condensed", fontWeight: 600, fontSize: 32, color: TOKENS.boardCream }}>Breaks</div>

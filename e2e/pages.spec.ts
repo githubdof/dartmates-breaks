@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { composeBreak, gotoReady, loginAs } from "./helpers";
-import { setFlight } from "./db";
+import { axeViolations, composeBreak, gotoReady, loginAs } from "./helpers";
+import { seedOpenBreaks, setFlight } from "./db";
 
 // One test per page Plan B adds. Each test makes its own users and breaks; `run` keeps them unique per run.
 const run = Date.now();
@@ -23,6 +23,16 @@ test("a member edits their display name and payment name in /account", async ({ 
   await page.reload();
   await expect(page.getByLabel("Display name")).toHaveValue("Acct Person");
   await expect(page.getByLabel("Name on your payments")).toHaveValue("Jon Payer");
+  // The avatar, and Sound and vibration reached from the account page itself (Enamel §5.4, §7).
+  await expect(page.locator("main").getByTestId("avatar")).toBeVisible();
+  const entry = page.getByTestId("account-feel");
+  await expect(entry.getByRole("heading", { level: 2 })).toHaveText("Sound and vibration");
+  await entry.getByTestId("feel-link").click();
+  await expect(page.getByTestId("feel-sheet")).toBeVisible();
+  await page.getByTestId("feel-sound").click();
+  await page.getByTestId("feel-sheet").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("sound-toggle")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("breaks.feel")!).sound)).toBe(true);
 });
 
 test("a host saves a draft and edits it; nobody else can see either page", async ({ browser }) => {
@@ -143,6 +153,9 @@ test("a host profile shows public figures, the open breaks and a past count, and
   await expect(visitor.getByTestId("host-record")).toHaveText("No breaks run yet.");
   await expect(visitor.getByTestId("host-stall")).toHaveCount(0);
   await expect(visitor.getByTestId("profile-since")).toContainText("On Breaks since");
+  await expect(visitor.getByTestId("host-crest").getByTestId("crest")).toHaveAttribute("width", "64");
+  await expect(visitor.locator("main")).toHaveAttribute("data-felt", "blue");
+  await expect(visitor.getByTestId("stat-run")).toHaveCount(0); // nothing has run: the sentence stands in
   await expect(visitor.getByTestId("break-card")).toHaveCount(1);
   await expect(visitor.getByText(`Profile draft ${run}`)).toHaveCount(0);
   await expect(visitor.getByTestId("profile-past")).toHaveText("No past breaks yet.");
@@ -151,6 +164,23 @@ test("a host profile shows public figures, the open breaks and a past count, and
   // The profile is public: kit faces only, never a flight.
   await expect(visitor.locator("[data-flight]")).toHaveCount(0);
   expect((await visitor.goto("/h/nobody_here_x"))?.status()).toBe(404);
+});
+
+test("the profile and the feed hold the longest handle and title at 360 and 320 with nothing scrolling sideways", async ({ browser }) => {
+  // The longest the app allows, as layout.spec.ts builds them: a 20-character handle and a 120-character title.
+  const longHandle = `${"p".repeat(7)}${run}`;
+  expect(longHandle).toHaveLength(20);
+  const host = await as(browser, `${longHandle}@e2e.test`, "host");
+  await composeBreak(host, { title: "Taylor Chronos 24g ".repeat(7).slice(0, 120) });
+  for (const width of [360, 320]) {
+    const page = await (await browser.newContext({ viewport: { width, height: 640 } })).newPage();
+    for (const path of [`/h/${longHandle}`, `/breaks?host=${longHandle}`]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} at ${width}`).toBe(0);
+      const title = page.getByTestId("break-card").first().locator("[data-clamp]");
+      expect((await title.boundingBox())!.height, `${path} at ${width}`).toBeLessThanOrEqual(2 * 24 + 1);
+    }
+  }
 });
 
 test("the landing page leads with the newest ran break and links to the feed", async ({ browser }) => {
@@ -181,11 +211,45 @@ test("the landing page leads with the newest ran break and links to the feed", a
   // The kit board with its bull: one won cell, ringed as the top spot, and no flight anywhere.
   await expect(hero.locator('[data-tone="won"][data-place="1"]')).toHaveCount(1);
   await expect(hero.locator("[data-flight]")).toHaveCount(0);
+  // The poster headline (Enamel §5.3), and the hero on its host's felt.
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Group buys for darts gear.");
+  expect(await visitor.getByRole("heading", { level: 1 }).evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(["56px", "900"]);
+  await expect(hero).toHaveAttribute("data-strip", "blue");
+  // The 200 px board's top-spot disc keeps a cream centre inside its double ring, as the 96 and 112 px ones do.
+  const disc = await hero.locator('[data-place="1"] > span').evaluate((e) => e.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(e).borderTopWidth));
+  expect(disc).toBeGreaterThanOrEqual(1);
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // The result (Enamel §5.6): how long after closing it ran, and the share and shield icons beside their words.
+  await visitor.emulateMedia({ reducedMotion: "reduce" });
+  await visitor.goto(`${new URL(url).pathname}/result`);
+  await expect(visitor.getByTestId("ran-after")).toHaveText(/^Ran (less than a minute|\d+ minutes?) after the board closed\.$/);
+  await expect(visitor.getByTestId("share")).toHaveText("Share");
+  await expect(visitor.getByTestId("share").locator('use[href="#icon-share"]')).toHaveCount(1);
+  await expect(visitor.getByTestId("verify-fold").locator('use[href="#icon-shield"]')).toHaveCount(1);
+  // A 2-line board is narrower than its column: it sits in the middle of it, and the caller's banner under it follows.
+  const mid = async (id: string) => { const b = (await visitor.getByTestId(id).boundingBox())!; return b.x + b.width / 2; };
+  const column = (await visitor.locator("main").boundingBox())!;
+  expect(Math.abs((await mid("board-frame")) - (column.x + column.width / 2))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await mid("caller")) - (column.x + column.width / 2))).toBeLessThanOrEqual(1);
+  await visitor.goto("/");
   await visitor.getByTestId("browse-breaks").click();
   await expect(visitor).toHaveURL(/\/breaks$/);
   // The host record counts the run and its verified draw.
   await visitor.goto(`/h/nh${run}`);
-  await expect(visitor.getByTestId("host-record")).toHaveText(/^1 break run since [A-Z][a-z]{2} \d{4}\. 1 draw verified\.$/);
+  // Two stat plates that read as sentences (Enamel §5.6); the date moved to the line under them.
+  await expect(visitor.getByTestId("stat-run")).toHaveText(/^1\s*break run$/);
+  await expect(visitor.getByTestId("stat-verified")).toHaveText(/^1\s*draw verified$/);
+  await expect(visitor.getByTestId("profile-since")).toHaveText(/^On Breaks since [A-Z][a-z]{2} \d{4}\.$/);
+  await expect(visitor.getByTestId("host-record")).toHaveCount(0);
+  // The host has one ran break and none open: the empty state sits beside a board, and "Just ran" lists that break.
+  await visitor.goto(`/breaks?host=nh${run}`);
+  await expect(visitor.getByTestId("feed-empty")).toContainText(`@nh${run} has no open breaks right now.`);
+  await expect(visitor.getByTestId("empty-board")).toBeVisible();
+  const item = visitor.getByTestId("just-ran").getByTestId("just-ran-item");
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText(`Hero ${run}`);
+  await expect(item.locator("a")).toHaveAttribute("href", `${new URL(url).pathname}/result`);
+  await expect(visitor.getByTestId("just-ran").locator("[data-flight]")).toHaveCount(0);
 });
 
 test("My lines shows what a buyer holds, reopens the pay block, and gives lines back", async ({ browser }) => {
@@ -209,6 +273,13 @@ test("My lines shows what a buyer holds, reopens the pay block, and gives lines 
   const mine = card.getByRole("list", { name: "Your lines" }).locator("[data-flight]");
   await expect(mine).toHaveCount(2);
   expect(await mine.evaluateAll((els) => els.map((e) => e.getAttribute("data-flight")))).toEqual(["yellow-kite", "yellow-kite"]);
+  // On the wall (Enamel §5.6): a strip of the host's felt (the default kit: blue), the viewer's dart and handle at the
+  // head, and the viewer's own initials on their own cells.
+  await expect(card).toHaveAttribute("data-strip", "blue");
+  await expect(buyer.getByTestId("me-head").getByTestId("avatar")).toBeVisible();
+  await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(`@mb${run}`);
+  expect(await mine.first().locator('[data-mark="tag"]').evaluate((el) => getComputedStyle(el, "::before").content)).toBe(`"${`MB${run}`.slice(0, 2)}"`);
+  expect(await buyer.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(23, 22, 26)");
   expect(await card.innerHTML()).not.toContain("--kit-dark");
   await expect(card.getByTestId("lamp")).toHaveCount(0);
   await card.getByTestId("how-to-pay").click();
@@ -227,6 +298,31 @@ test("My lines shows what a buyer holds, reopens the pay block, and gives lines 
   await card.getByTestId("give-back-yes").click();
   await expect(card.getByTestId("my-note")).toHaveText("Gave back line 5.");
   await expect(card.getByTestId("my-owed")).toHaveCount(0);
+});
+
+test("My lines holds twenty strips of one host's felt at 360 wide, and an empty one shows the viewer's dart (Review Focus 3 and 5)", async ({ browser }) => {
+  await as(browser, `th${run}@e2e.test`, "host");
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const buyer = await ctx.newPage();
+  await loginAs(buyer, `tb${run}@e2e.test`);
+  const long = `Twenty ${run} ${"Target Phil Taylor Chronos 22g ".repeat(4)}`.slice(0, 120);
+  await seedOpenBreaks(`th${run}`, `tb${run}`, 20, `Twenty ${run}`, long);
+  await gotoReady(buyer, "/me");
+  const strips = buyer.getByTestId("my-break");
+  await expect(strips).toHaveCount(20);
+  expect(new Set(await strips.evaluateAll((els) => els.map((e) => e.getAttribute("data-strip"))))).toEqual(new Set(["blue"]));
+  expect(await buyer.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // The 120-character title clamps to two lines (20 px line height on the strip's 16 / 24 body: 48 px).
+  const first = strips.filter({ hasText: long.slice(0, 30) }).getByRole("link");
+  expect((await first.boundingBox())!.height).toBeLessThanOrEqual(48);
+  expect(await axeViolations(buyer, "/me")).toEqual([]);
+
+  const empty = await ctx.newPage();
+  await loginAs(empty, `te${run}@e2e.test`);
+  await gotoReady(empty, "/me");
+  await expect(empty.getByTestId("me-empty")).toContainText("No lines yet.");
+  expect((await empty.locator("main").getByTestId("avatar").last().boundingBox())!.width).toBe(72);
+  expect(await axeViolations(empty, "/me empty")).toEqual([]);
 });
 
 test("/host groups breaks by state; the waiting strip marks sent lines paid in place, with Undo, without moving rows", async ({ browser }) => {
@@ -287,7 +383,7 @@ test("every visible break has a link-preview image; a draft's 404s even for its 
   await host.context().close();
 });
 
-test("a member picks a flight in /account; until then the first claim in a break says 'This is your flight', once per break", async ({ browser }) => {
+test("a member picks a colour in /account; until then the first claim in a break says 'This is your colour', once per break", async ({ browser }) => {
   const host = await as(browser, `fph${run}@e2e.test`, "host");
   const first = await composeBreak(host, { title: `Flight A ${run}`, lineCount: 6 });
   const second = await composeBreak(host, { title: `Flight B ${run}`, lineCount: 6 });
@@ -295,7 +391,7 @@ test("a member picks a flight in /account; until then the first claim in a break
   await gotoReady(buyer, first);
   await buyer.getByTestId("cell-1").click();
   await buyer.getByTestId("claim-submit").click();
-  await expect(buyer.getByTestId("flight-line")).toHaveText("This is your flight. Change it in your account.");
+  await expect(buyer.getByTestId("flight-line")).toHaveText("This is your colour. Change it in your account.");
   await buyer.getByRole("button", { name: "I'll pay later" }).click();
   await buyer.getByTestId("cell-2").click();
   await buyer.getByTestId("claim-submit").click();
@@ -305,14 +401,14 @@ test("a member picks a flight in /account; until then the first claim in a break
 
   await buyer.goto("/account");
   const picker = buyer.getByTestId("flight-picker");
-  await expect(picker.locator("input[type=radio]")).toHaveCount(32);
+  await expect(picker.locator("input[type=radio]")).toHaveCount(8);
   await expect(picker.locator("input[type=radio]:checked")).toHaveCount(1); // the stored random flight, ringed
   await expect(buyer.getByTestId("kit-picker")).toHaveCount(0); // members have no kit
-  await buyer.getByTestId("flight-plum-kite").check();
+  await buyer.getByTestId("flight-plum").check();
   await buyer.getByTestId("flight-save").click();
   await expect(buyer.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await buyer.reload();
-  await expect(buyer.getByTestId("flight-plum-kite")).toBeChecked();
+  await expect(buyer.getByTestId("flight-plum")).toBeChecked();
 
   await gotoReady(buyer, second);
   await buyer.getByTestId("cell-3").click();
@@ -320,7 +416,7 @@ test("a member picks a flight in /account; until then the first claim in a break
   await expect(buyer.getByTestId("pay-outcome")).toHaveText("You have line 3.");
   await expect(buyer.getByTestId("flight-line")).toHaveCount(0); // picked now
   await buyer.getByRole("button", { name: "I'll pay later" }).click();
-  await expect(buyer.getByTestId("cell-3")).toHaveAttribute("data-flight", "plum-kite"); // applies everywhere at once
+  await expect(buyer.getByTestId("cell-3")).toHaveAttribute("data-flight", /^plum-/); // applies everywhere at once
   await buyer.context().close();
   await host.context().close();
 });

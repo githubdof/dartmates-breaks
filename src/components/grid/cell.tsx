@@ -1,13 +1,14 @@
-import type { CSSProperties } from "react";
-import { FLIGHT_COLOURS, type FlightShape } from "@/domain/flights";
+import type { CSSProperties, MouseEvent } from "react";
+import { FLIGHT_COLOURS } from "@/domain/flights";
+import { initialsOf } from "@/domain/initials";
 import { cellLabel, type CellData } from "./cell-label";
 import { cellMetrics } from "./cell-metrics";
 import type { CellMoment } from "./cell-moments";
 import { momentAttrs } from "./moment-attrs";
 
-/** md: the board. xs: legend mini cells (16 px). thumb: feed and hero thumbnails (no number, no glyph). */
+/** md: the board. xs: legend mini cells. thumb: feed and hero thumbnails (no number). Only md draws the initials tag. */
 export type CellSize = "md" | "xs" | "thumb";
-/** member: holders' flights, which shapeGrid set; kit: the host's kit only, for anyone who holds no line here (Mosaic §6). */
+/** member: holders' colours and initials, which shapeGrid set; kit: the host's kit only, for anyone who holds no line here (Mosaic §6). */
 export type BoardView = "member" | "kit";
 
 type Props = {
@@ -23,7 +24,10 @@ type Props = {
   label?: string;
   testId?: string;
   tabIndex?: number;
-  onPress?: (n: number) => void;
+  /** The tap, with its own event: the caller answers it through feel(cue, e) (Enamel §6.2). */
+  onPress?: (n: number, e: MouseEvent<HTMLButtonElement>) => void;
+  /** The viewer just selected this cell by a tap: its brackets pop once. Never set for a restored selection. */
+  pop?: boolean;
   /** The moment this render plays (Task 11a): only cellMoments sets it, so nothing animates on mount. */
   moment?: CellMoment;
   /** This cell's place in its moment's stagger (`--i`). */
@@ -35,21 +39,9 @@ type Props = {
 };
 
 type CSSVars = CSSProperties & Record<`--${string}`, string>;
-type GlyphKind = "filled" | "outline" | "on-face" | "kit" | "kit-paid" | "won" | "won-kit";
-
-/** Which glyph the §5 table puts top-right, if any. Overdue: the "!" takes its place. Kit view: always the standard shape. */
-function glyphOf(c: CellData, view: BoardView): { kind: GlyphKind; shape: FlightShape } | null {
-  if (c.overdue) return null;
-  if (c.place) return view === "member" && c.flight ? { kind: "won", shape: c.flight.shape } : { kind: "won-kit", shape: "standard" };
-  if (c.state === "open" || c.state === "reserved") return null;
-  if (view === "kit") return { kind: c.state === "paid" ? "kit-paid" : "kit", shape: "standard" };
-  if (!c.flight) return null;
-  if (c.state === "paid") return { kind: "on-face", shape: c.flight.shape };
-  return { kind: c.mine && c.state === "taken" ? "outline" : "filled", shape: c.flight.shape };
-}
 
 /**
- * --face, --num and --fc (Mosaic §7): the pre-rendered overlay's colour, the number's ink on it, the glyph's fill.
+ * --face, --num and --fc (Mosaic §7): the pre-rendered overlay's colour, the number's ink on it, the tag's ground.
  * Set on every claimed cell so the paid overlay can fade in. The kit view never sets --fc (no flight leaves shapeGrid for it).
  */
 function faceVars(c: CellData, view: BoardView): CSSVars {
@@ -69,15 +61,20 @@ function sizeVars(size: CellSize, px: number | undefined, c: CellData): CSSVars 
 }
 
 /** One board cell (Mosaic §5). Shape carries state; the face only adds hue. Styles: the board cell block in globals.css. */
-export function Cell({ cell, view = "member", size = "md", px, selected = false, struck: struckAsked = false, disabled = false, label, testId, tabIndex, onPress, moment, order, from, ghost = false }: Props) {
+export function Cell({ cell, view = "member", size = "md", px, selected = false, struck: struckAsked = false, disabled = false, label, testId, tabIndex, onPress, pop, moment, order, from, ghost = false }: Props) {
   const won = !!cell.place;
   // The strike marks a line someone else holds (§7 Line sniped): never an open cell, even while the claim's answer
   // has named it taken before the refreshed board shows it so. Otherwise it would draw, vanish and draw again.
   const struck = struckAsked && (cell.state === "taken" || cell.state === "sent" || cell.state === "paid");
   const claimed = !won && (cell.state === "taken" || cell.state === "sent");
   const marks = size !== "thumb";
-  const glyph = marks ? glyphOf(cell, view) : null;
   const flight = view === "member" ? cell.flight ?? null : null;
+  // The initials tag (Enamel §4a), top-right: member view only, board cells only, and never on an overdue cell (the "!"
+  // takes the slot). A won cell is paid, so it is covered. The kit view draws no tag whatever the data holds (K7).
+  // Your own paid line draws none either (§4a ruling): the face is your colour and the ring says it is yours.
+  const tag = size === "md" && flight && !cell.overdue && cell.state !== "open" && cell.state !== "reserved"
+    ? (won ? "won" : cell.state !== "paid" ? "chip" : cell.mine ? null : "letters")
+    : null;
   const darkFace = won || (cell.state === "paid" && !!flight && FLIGHT_COLOURS[flight.colour].tier === "dark");
   const numClass = ["bc-num font-condensed font-semibold tabular", claimed && "bc-chip"].filter(Boolean).join(" ");
   // Task 3's named face and ink, with Mosaic values, so tests never key on a class name (recorded ruling 19).
@@ -96,7 +93,7 @@ export function Cell({ cell, view = "member", size = "md", px, selected = false,
       {/* An optimistic mark has no ring yet: the ring appears at landing (the drop), so it never shows, hides and shows again. */}
       {cell.mine && !won && marks && !cell.optimistic && <span className="bc-ring" data-ring={darkFace ? "cream-out" : "ink-out"} data-mark="ring" />}
       {cell.overdue && marks && <span className="bc-overdue" data-mark="overdue-edge" />}
-      {selected && <span className="bc-brackets" data-mark="brackets"><i /><i /><i /><i /></span>}
+      {selected && <span className="bc-brackets" data-mark="brackets" data-pop={pop || undefined}><i /><i /><i /><i /></span>}
       {/* Weight 600 in every state, selected included: 700 is not loaded. */}
       {size === "md" && (
         <span className={numClass} data-ink={numInk}>
@@ -105,12 +102,9 @@ export function Cell({ cell, view = "member", size = "md", px, selected = false,
         </span>
       )}
       {cell.mine && cell.state === "sent" && marks && <span className="bc-sent" data-mark="sent" />}
-      {glyph && (
-        <svg className="bc-glyph" data-glyph={glyph.kind} viewBox="0 0 16 16">
-          <use className="bc-knock" href={`#flight-${glyph.shape}`} />
-          <use className="bc-mark" href={`#flight-${glyph.shape}`} />
-        </svg>
-      )}
+      {/* The letters are CSS content from data-initials (globals.css .bc-tag), never a text node: a button's visible
+          text must be in its accessible name (WCAG 2.5.3, axe label-content-name-mismatch), and no name may carry initials (K7). */}
+      {tag && <span className="bc-tag font-condensed font-semibold" data-mark="tag" data-tag={tag} data-initials={initialsOf(cell.holder) || undefined} />}
       {cell.overdue && size === "md" && <span className="bc-bang text-micro font-semibold" data-mark="overdue-glyph">!</span>}
     </span>
   );
@@ -159,7 +153,7 @@ export function Cell({ cell, view = "member", size = "md", px, selected = false,
       aria-pressed={cell.state === "open" ? selected : undefined}
       aria-disabled={disabled || undefined}
       tabIndex={tabIndex}
-      onClick={() => onPress(cell.number)}
+      onClick={(e) => onPress(cell.number, e)}
       style={style}
       className={`${base} touch-manipulation ${disabled ? "cursor-default" : "cursor-pointer"}`}
     >

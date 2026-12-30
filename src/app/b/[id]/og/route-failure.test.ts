@@ -19,7 +19,7 @@ vi.mock("@/domain/photos/queries", () => ({
 vi.mock("@/domain/breaks/og", () => ({
   // Reflects the lead it is given, as the real one does.
   ogModel: (page: OgPage): OgModel => ({
-    title: "T", caption: "4 to go, $5 a line", hostedBy: "Hosted by @jim", kit: { dark: "blue", light: "yellow" }, heat: 0, cells: [{ number: 1, tone: "open" }], columns: 4,
+    title: "T", caption: "4 to go, $5 a line", hostedBy: "Hosted by @jim", kit: { dark: "blue", light: "yellow", cut: "halves" }, heat: 0, cells: [{ number: 1, tone: "open" }], columns: 4,
     photo: page.lead ? { id: page.lead.id, prefix: prefixOverride ?? page.lead.prefix } : null,
   }),
 }));

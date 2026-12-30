@@ -165,7 +165,7 @@ describe("updateFlight", () => {
       const u = await makeUser(tx);
       const [before] = await tx.select().from(users).where(sql`${users.id} = ${u.id}`);
       await expect(updateFlight(tx, onboarded(u.id), { colour: "red" as never, shape: "kite" })).rejects.toBeInstanceOf(InvalidInput);
-      await expect(updateFlight(tx, onboarded(u.id), { colour: "blue", shape: "dart" as never })).rejects.toThrow("Choose one of the 32 flights");
+      await expect(updateFlight(tx, onboarded(u.id), { colour: "blue", shape: "dart" as never })).rejects.toThrow("Choose one of the 8 colours");
       const [after] = await tx.select().from(users).where(sql`${users.id} = ${u.id}`);
       expect(after).toMatchObject({ flightColour: before.flightColour, flightShape: before.flightShape, flightChosenAt: null });
       expect(await flightEvents(tx, u.id)).toHaveLength(0);

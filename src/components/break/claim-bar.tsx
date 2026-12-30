@@ -3,6 +3,7 @@ import { Button, ButtonLink } from "@/components/button";
 import { StatusPill } from "@/components/status-pill";
 import { Stepper } from "@/components/stepper";
 import { StickyBar } from "@/components/sticky-bar";
+import { feel } from "@/lib/feel";
 import { barShown, lastLabel, stepLabel, type Bar } from "./claim-bar-state";
 
 type Props = {
@@ -11,33 +12,36 @@ type Props = {
   status: string;
   /** "12 to go" while open (barCheckout), else null. Plain text: never keyed, so a change is a text swap. */
   toGo: string | null;
+  /** False drops the status pill (barPill: open with 0 to go). */
+  pill?: boolean;
   pending: boolean;
   count: number;
   onCount: (n: number) => void;
-  onClaim: () => void;
+  /** The three claim taps hand over their own event: the island answers it through feel (Enamel §6.2). */
+  onClaim: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** Sign-in link carrying the selection in ?pick= (also used by the idle bar's "Sign in to claim"). */
   signInHref: string;
-  onStep: () => void;
-  onLast: () => void;
-  onSent: () => void;
+  onStep: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onLast: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onSent: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** When set, the owed amount is a button that reopens the pay sheet. */
   onOweTap?: () => void;
   resultHref: string;
 };
 
 /** The checkout count over the status pill: Big Shoulders 800, 22/24, tabular. 24 + 2 + 24 px fits the 64 px bar. */
-function Checkout({ status, toGo }: { status: string; toGo: string | null }) {
+function Checkout({ status, toGo, pill }: { status: string; toGo: string | null; pill: boolean }) {
   return (
     <div data-testid="bar-meta" className="flex shrink-0 flex-col items-end gap-0.5">
       {toGo && <span data-testid="to-go" className="font-shoulders text-checkout font-extrabold tabular">{toGo}</span>}
-      <StatusPill status={status} />
+      {pill && <StatusPill status={status} />}
     </div>
   );
 }
 
-export function ClaimBar({ bar, status, toGo, pending, count, onCount, onClaim, signInHref, onStep, onLast, onSent, onOweTap, resultHref }: Props) {
+export function ClaimBar({ bar, status, toGo, pill = true, pending, count, onCount, onClaim, signInHref, onStep, onLast, onSent, onOweTap, resultHref }: Props) {
   if (!barShown(bar)) return null;
-  const meta = <Checkout status={status} toGo={toGo} />;
+  const meta = <Checkout status={status} toGo={toGo} pill={pill} />;
   return (
     <StickyBar id="claim-bar">
       {bar.kind === "message" && (
@@ -89,7 +93,7 @@ export function ClaimBar({ bar, status, toGo, pending, count, onCount, onClaim, 
               <div className="flex items-end gap-2">
                 <div className="flex flex-col">
                   <span className="text-micro font-medium text-ink-2">{bar.stepper.action === "next" ? "How many" : "Pick for me"}</span>
-                  <Stepper label="Number of lines" value={count} min={1} max={bar.stepper.max} onChange={onCount} />
+                  <Stepper label="Number of lines" value={count} min={1} max={bar.stepper.max} onChange={onCount} onTap={(e) => feel("tick", e)} />
                 </div>
                 <Button variant="secondary" onClick={onStep} disabled={pending} data-testid="claim-step">{stepLabel(bar.stepper.action, count)}</Button>
               </div>

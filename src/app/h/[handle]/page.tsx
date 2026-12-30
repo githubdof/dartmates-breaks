@@ -1,27 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { db } from "@/db/client";
 import { hostProfile } from "@/domain/breaks/queries";
 import { feedThumbs, listFeed } from "@/domain/breaks/feed";
 import { formatMonthYear } from "@/lib/time";
-import { Avatar } from "@/components/avatar";
 import { leadPhotos } from "@/domain/photos/queries";
 import { leadSrcs } from "@/photos/lead-srcs";
 import { photoStorage } from "@/storage/photo-storage";
 import { BreakCard } from "@/components/break-card";
 import { hostRecordLines, hostRecordText, pastText } from "@/components/break/frame-copy";
-import { KitThumb } from "@/components/kit-thumb";
-import { kitThumbCells } from "@/components/kit-thumb-model";
-import { wallViewport } from "@/app/wall";
+import { Crest } from "@/components/crest";
+import { EmptyBoard } from "@/components/empty-board";
+import { kitVars } from "@/components/grid/grid";
+import { StatPlates } from "@/components/host/stat-plates";
+import { feltOf, feltViewport } from "@/app/wall";
 
 type Props = { params: Promise<{ handle: string }> };
-
-/** A wall route from this task on: its browser chrome follows the page (Mosaic §8, recorded ruling 12). */
-export const viewport = wallViewport;
-
-/** The decorative board over the record: sixteen open cells in the host's kit (recorded ruling 20: no break is named for it). */
-const KIT_BOARD = kitThumbCells(Array.from({ length: 16 }, (_, i) => ({ number: i + 1, state: "open" as const, bonus: false })));
 
 function cleanHandle(raw: string): string {
   let s = raw;
@@ -44,6 +39,13 @@ const loadProfile = cache(async (raw: string) => {
   return { ...rest, srcs: await leadSrcs(photoStorage(), leads, 160) };
 });
 
+/** The browser chrome follows the room (Enamel §5.5): the host's felt, or the neutral wall for a 404. Shares the page's one transaction. */
+export async function generateViewport({ params }: Props): Promise<Viewport> {
+  const { handle } = await params;
+  const d = await loadProfile(handle);
+  return feltViewport(d ? d.profile.kit : null);
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle } = await params;
   const d = await loadProfile(handle);
@@ -57,33 +59,37 @@ export default async function HostProfilePage({ params }: Props) {
   const { profile, open, thumbs, srcs, now } = d;
   const [record, stall] = hostRecordLines(profile, now);
   return (
-    // A wall route (Mosaic §8): data-wall switches on Task 1's wall background (recorded ruling 12), so its text takes the wall inks.
-    <main data-wall className="mx-auto max-w-[600px] space-y-6 px-4 py-6 sm:px-6" style={{ color: "var(--board-text)" }}>
+    // A felt room (Enamel §5.5): data-wall with the host's felt, so the header, the piping in the kit's light colour and
+    // the cream focus ring all follow from the shipped [data-felt] rules. The banner is the room's top block, not a card.
+    <main data-wall data-felt={feltOf(profile.kit)} className="mx-auto max-w-[600px] space-y-6 px-4 py-6 sm:px-6" style={{ ...kitVars(profile.kit), color: "var(--board-text)" }}>
       <section className="flex items-center gap-4">
-        <Avatar name={profile.displayName ?? profile.handle} size={56} />
+        <span data-testid="host-crest" className="shrink-0"><Crest kit={profile.kit} size={64} /></span>
         <div className="min-w-0">
-          {/* Wall titles are Big Shoulders 800 (Mosaic §1.1). */}
-          <h1 className="font-shoulders text-wall-title font-extrabold">@{profile.handle}</h1>
+          {/* Big Shoulders 800 at 40 / 40; the longest handle wraps inside its column. */}
+          <h1 className="font-shoulders text-wall-display break-words">@{profile.handle}</h1>
           {profile.displayName && profile.displayName !== profile.handle && <p style={{ color: "var(--board-text-2)" }}>{profile.displayName}</p>}
         </div>
       </section>
-      {/* The record under a board in the host's kit (Mosaic §8): the board first, the record stacked beneath it. */}
-      <section aria-label="Record" className="flex flex-col items-start gap-3">
-        <KitThumb cells={KIT_BOARD} kit={profile.kit} heat={0} size={64} />
-        <div className="min-w-0 space-y-1">
-          {/* Counts only (Mosaic §9): no other state words, no money, no ranking against other hosts. */}
-          <p data-testid="host-record">{record}</p>
-          {stall && <p className="text-small" style={{ color: "var(--board-text-2)" }} data-testid="host-stall">{stall}</p>}
-          {/* Once a break has run, the record carries the date itself, so it is never said twice. */}
-          {profile.breaksRun === 0 && <p className="text-small" style={{ color: "var(--board-text-3)" }} data-testid="profile-since">On Breaks since {formatMonthYear(profile.since)}.</p>}
+      <section aria-label="Record" className="space-y-3">
+        {/* Counts only (Mosaic §9): no other state words, no money, no ranking against other hosts. Two plates once a
+            break has run; before that the sentence stands in (never "0 breaks run"). */}
+        <StatPlates breaksRun={profile.breaksRun} drawsVerified={profile.drawsVerified} />
+        <div className="space-y-1">
+          {profile.breaksRun === 0 && <p data-testid="host-record">{record}</p>}
+          <p data-testid="profile-since">On Breaks since {formatMonthYear(profile.since)}.</p>
+          {stall && <p data-testid="host-stall">{stall}</p>}
         </div>
       </section>
       <section aria-labelledby="open-breaks" className="space-y-3">
         <h2 id="open-breaks" className="text-headline font-semibold">Open breaks</h2>
         {open.length > 0 ? (
-          <ul className="space-y-3">{open.map((b) => <BreakCard key={b.id} b={b} cells={thumbs.get(b.id) ?? []} photo={srcs.get(b.id) ?? null} />)}</ul>
+          <ul className="space-y-3">{open.map((b) => <BreakCard key={b.id} b={b} cells={thumbs.get(b.id) ?? []} photo={srcs.get(b.id) ?? null} hostLine={false} />)}</ul>
         ) : (
-          <p style={{ color: "var(--board-text-2)" }}>No open breaks right now.</p>
+          // Never a sentence alone on the wall (Enamel §5.6).
+          <div className="flex items-center gap-4">
+            <EmptyBoard />
+            <p className="min-w-0" style={{ color: "var(--board-text-2)" }}>No open breaks right now.</p>
+          </div>
         )}
       </section>
       <p className="text-small" style={{ color: "var(--board-text-3)" }} data-testid="profile-past">{pastText(profile.pastCount)}</p>
