@@ -126,6 +126,9 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
   /* The result's poster line (Enamel §5.6): the h1 reads "Top spot: line 3" and the second line shows "Line 3".
      Sentence case for one letter, in CSS so the words have one source (topSpotText). */
   .poster-line::first-letter { text-transform: uppercase; }
+  /* The ledger's Paid word (Enamel §5.6): a 16 px raised mini cell before it, so the state never reads as the black Paid
+     action. The ink plate's edges; it arrives with the word and never moves (K8). */
+  .paid-mark::before { content: ""; flex: none; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }
   /* Your avatar (Enamel §5.4): the dart on a --board-ring disc with a 1.5 px steel rim (DartAvatar sets the size). */
   .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--board-ring); box-shadow: 0 0 0 1.5px var(--steel-hi); }
 
@@ -138,16 +141,18 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
     box-shadow: inset 0 1px 0 var(--gloss), 0 2px 0 var(--board-ring);
   }
   .strip::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 6px; background: linear-gradient(var(--kit-dark) 50%, var(--kit-light) 50%); }
-  .strip > * { position: relative; }
+  .strip > :not(dialog) { position: relative; }
   a.strip { transition: transform var(--dur-unpress) var(--ease-out); }
   a.strip:active { transform: translateY(2px); transition-duration: var(--dur-press); }
   [data-strip="petrol"] { --strip: var(--felt-petrol); }
   [data-strip="blue"] { --strip: var(--felt-blue); }
   [data-strip="plum"] { --strip: var(--felt-plum); }
+  /* In a felt room (the host's profile) a strip of the same felt reads flat: there it is a wall-2 panel on the felt. */
+  main[data-felt] .strip { --strip: var(--board-wall-2); }
   /* A stat plate (Enamel §5.6, the host profile): a cream plate, the numeral and its label on one baseline. The label is
-     16 px at 600 so it holds its own beside the 44 px numeral; it may wrap under a two-digit numeral at 320. */
-  .stat-plate { display: flex; align-items: baseline; gap: 8px; border-radius: var(--radius-plate); padding: 8px 12px 10px; background: var(--board-cream); color: var(--board-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
-  .stat-plate > span { color: var(--board-ink-2); font-weight: 600; line-height: 18px; }
+     15 px at 600 and never wraps: "40 draws verified" holds one line in a half-width plate at 360 and 390. */
+  .stat-plate { display: flex; align-items: baseline; gap: 6px; border-radius: var(--radius-plate); padding: 8px 8px 10px; background: var(--board-cream); color: var(--board-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--plate-edge); }
+  .stat-plate > span { color: var(--board-ink-2); font-size: 15px; font-weight: 600; line-height: 18px; white-space: nowrap; }
   /* The empty board (Enamel §5.6): twelve numberless slots on 1 px wire, 160 x 119. Unglazed: no frame, kit or lamp. */
   .empty-board { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: 1px; width: 160px; height: 119px; padding: 1px; background: var(--board-steel); }
   .empty-board i { background: var(--board-wall-2); }

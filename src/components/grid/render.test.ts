@@ -346,6 +346,14 @@ describe("LedgerRow: state as a word, the late time in red, one Paid button with
     expect(h).toContain('data-testid="ledger-undo"');
     expect(h).not.toContain('data-testid="ledger-paid"');
   });
+  it("marks both Paid words with the raised mini cell, and changes nothing else in the row", () => {
+    const paid = row({ ownerId: "b", handle: "bob", numbers: [7], paid: [7], status: "paid" });
+    expect(html(createElement(LedgerRow, props(paid)))).toMatch(/<span class="paid-mark [^"]*text-green[^"]*">Paid<\/span>/);
+    expect(html(createElement(LedgerRow, props(alice, { recentlyPaid: true })))).toMatch(/<span class="paid-mark [^"]*text-green[^"]*">Paid<\/span>/);
+    expect(html(createElement(LedgerRow, props(alice)))).not.toContain("paid-mark");   // the black Paid action is a button, not the word
+    expect(css).toMatch(/\.paid-mark::before \{[^}]*width: 16px; height: 16px;[^}]*background: var\(--ink\);[^}]*box-shadow: inset 0 1px 0 var\(--edge-hi\), 0 2px 0 var\(--pewter\);/);
+    expect(css).not.toMatch(/\.paid-mark[^{]*\{[^}]*(animation|transition)/);
+  });
   it("a paid buyer has no button, and nothing to do once the draw has started", () => {
     const paid = row({ ownerId: "b", handle: "bob", numbers: [7], paid: [7], status: "paid" });
     expect(html(createElement(LedgerRow, props(paid)))).not.toContain('data-testid="ledger-paid"');

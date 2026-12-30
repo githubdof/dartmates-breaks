@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useContext, useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { giveBack } from "@/app/b/[id]/actions";
 import { Button } from "@/components/button";
 import { Cell } from "@/components/grid/cell";
 import { StatusPill } from "@/components/status-pill";
+import { Icon } from "@/components/icon";
+import { stripAttrs } from "@/components/strip";
 import { LocalTime } from "@/components/local-time";
 import { Plate } from "@/components/photos/plate";
 import { PaySheet } from "@/components/break/pay-sheet";
@@ -17,12 +19,13 @@ import { formatMoney } from "@/lib/money";
 import { howToPayLabel, type MyBreakCardProps } from "./me-copy";
 import { MeNoteContext } from "./me-notes";
 
-/** Your lines on paper are drawn as on the board, so their wire is the board's steel (Mosaic §8); the ledger keeps wire-strong. */
-const STEEL_WIRE = { "--wire-strong": "var(--board-steel)" } as CSSProperties;
 /** One of your lines: the board cell (Task 7) at 42 px inside its 1 px steel edge, so the row keeps 44 px steps. */
 const MY_CELL_PX = 42;
 
-/** One break on /me (design §5.8). The pay block is the break page's own sheet. */
+/**
+ * One break on /me (design §5.8; Enamel §5.6): a strip of its host's felt, the kit on the strip's own element and
+ * nowhere deeper. What is owed reads before anything decorative. The pay block is the break page's own paper sheet.
+ */
 export function MyBreakCard(p: MyBreakCardProps) {
   const router = useRouter();
   // The live region: `n` re-keys the message so the same words twice are announced twice.
@@ -104,12 +107,14 @@ export function MyBreakCard(p: MyBreakCardProps) {
   };
 
   return (
-    <li data-testid="my-break" className="space-y-3 rounded-card border border-wire bg-card p-4">
+    <li data-testid="my-break" className="strip space-y-3" {...stripAttrs(p.kit)}>
       <div className="flex items-start gap-3">
-        {p.photo && <Plate photo={p.photo} size={40} surface="paper" decorative />}
+        {p.photo && <Plate photo={p.photo} size={40} surface="board" decorative />}
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
-          <Link ref={titleRef} href={`/b/${p.breakId}`} className="min-w-0 font-semibold underline-offset-4 hover:underline">{p.title}</Link>
-          <StatusPill status={p.status} />
+          {/* The strip's one link. Two lines at most: a 120-character title must not push what is owed off the screen. */}
+          <Link ref={titleRef} href={`/b/${p.breakId}`} className="line-clamp-2 min-w-0 font-semibold underline-offset-4 hover:underline">{p.title}</Link>
+          {/* The shipped pill on a cream chip, as the break page's draft pill: its paper inks need a paper ground. */}
+          <span className="shrink-0 rounded-full bg-[var(--board-cream)]"><StatusPill status={p.status} /></span>
         </div>
       </div>
       {p.photoNotice && (
@@ -117,13 +122,16 @@ export function MyBreakCard(p: MyBreakCardProps) {
           {p.photoNotice.text}, <LocalTime iso={p.photoNotice.iso} fallback={p.photoNotice.fallback} kind="datetime" />.
         </p>
       )}
-      {/* The board cell, not the paper MiniCells: your lines in your flight with the yours ring (Mosaic §8, recorded ruling 24). */}
-      <ul aria-label="Your lines" style={STEEL_WIRE} className="flex flex-wrap gap-1">
+      {/* The board cell on steel wire: your lines in your colour with your initials and the yours ring (Enamel §4a). */}
+      <ul aria-label="Your lines" className="flex flex-wrap gap-1">
         {p.cells.map((c) => (
-          <li key={c.number} className="w-11 border border-wire-strong"><Cell cell={c} px={MY_CELL_PX} /></li>
+          <li key={c.number} className="w-11 border border-board-steel"><Cell cell={c} px={MY_CELL_PX} /></li>
         ))}
       </ul>
-      <p className="text-small" data-testid="my-state">{p.stateLine}</p>
+      <p className="flex items-start gap-1.5 text-small">
+        {p.stateIcon && <span className="flex h-5 items-center"><Icon name={p.stateIcon} size={16} /></span>}
+        <span data-testid="my-state">{p.stateLine}</span>
+      </p>
       {p.unpaidNote && <p className="text-small" data-testid="my-unpaid">{p.unpaidNote}</p>}
       {owe && (
         <p className="text-small" data-testid="my-owed">
@@ -137,12 +145,13 @@ export function MyBreakCard(p: MyBreakCardProps) {
       )}
       {owe && actionable && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={pay.show} disabled={pending} data-testid="how-to-pay">{howToPayLabel(p.hostName)}</Button>
+          {/* Plates on a strip are cream whatever the variant (globals.css); primary carries no paper utility. */}
+          <Button onClick={pay.show} disabled={pending} data-testid="how-to-pay">{howToPayLabel(p.hostName)}</Button>
           {confirming && prompt ? (
-            <div className="w-full space-y-2 rounded-card border border-wire p-3">
+            <div className="w-full space-y-2 rounded-card border border-board-steel p-3">
               <p className="text-small">{prompt.text}</p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" onClick={doGiveBack} disabled={pending} data-testid="give-back-yes">{prompt.confirm}</Button>
+                <Button onClick={doGiveBack} disabled={pending} data-testid="give-back-yes">{prompt.confirm}</Button>
                 <Button variant="text" onClick={() => setConfirming(false)} disabled={pending}>Keep</Button>
               </div>
             </div>

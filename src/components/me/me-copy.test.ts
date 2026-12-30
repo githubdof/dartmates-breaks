@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MyAward } from "@/domain/lines/queries";
-import { howToPayLabel, stateLine, unpaidNote } from "./me-copy";
+import { howToPayLabel, stateIcon, stateLine, unpaidNote } from "./me-copy";
 
 const base = { status: "open", unsent: [] as number[], sent: [] as number[], awards: [] as MyAward[] };
 const award = (a: Partial<MyAward> & { rank: number }): MyAward => ({ itemName: null, choice: false, pickedAt: null, shippedAt: null, ...a });
@@ -32,6 +32,16 @@ describe("stateLine", () => {
   });
   it("says a cancelled break is cancelled, never that its lines are unpaid", () => {
     expect(stateLine({ ...base, status: "cancelled", unsent: [5] }, "Jim")).toBe("Cancelled.");
+  });
+  it("stateIcon marks what stands, in stateLine's order, and never decorates a win", () => {
+    const won = { rank: 1, itemName: "Chronos", choice: false, pickedAt: null, shippedAt: null };
+    expect(stateIcon({ ...base, status: "cancelled", unsent: [5] })).toBeNull();
+    expect(stateIcon({ ...base, awards: [{ ...won, choice: true }] })).toBeNull();
+    expect(stateIcon({ ...base, awards: [{ ...won, shippedAt: new Date() }] })).toBe("box");
+    expect(stateIcon({ ...base, awards: [won] })).toBeNull();
+    expect(stateIcon({ ...base, unsent: [5], sent: [3] })).toBe("clock");
+    expect(stateIcon({ ...base, sent: [3] })).toBe("sent");
+    expect(stateIcon(base)).toBe("check");
   });
   it("names the host on the pay button", () => {
     expect(howToPayLabel("Jim")).toBe("How to pay Jim");

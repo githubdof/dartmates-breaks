@@ -69,8 +69,15 @@ describe("BreakCard (spec §8.1)", () => {
     const h = card({});
     expect(h).toMatch(/class="[^"]*font-shoulders[^"]*text-count[^"]*"[^>]*>12 to go</);
     expect(h.indexOf('data-testid="crest"')).toBeGreaterThan(-1);
-    expect(h.indexOf('data-testid="crest"')).toBeLessThan(h.indexOf("Hosted by @jim. New host."));
+    // The record is its own inline block, so in a narrow strip it drops to the next line whole (never "New" / "host.").
+    expect(h.indexOf('data-testid="crest"')).toBeLessThan(h.indexOf('Hosted by @jim. <span class="inline-block">New host.</span>'));
+    expect(h.indexOf("Hosted by @jim. ")).toBeGreaterThan(-1);
     expect(h).toMatch(/data-testid="crest"[^>]*width="20"/);
+  });
+  it("drops the host line and its crest on that host's own profile, where the heading already names them", () => {
+    const h = renderToStaticMarkup(createElement(BreakCard, { b, cells, hostLine: false }));
+    expect(h).not.toMatch(/Hosted by|New host|data-testid="crest"/);
+    expect(h).toContain("12 to go");
   });
   it("says nothing about standing, badges or form (phases 4 and 5)", () => {
     expect(card({})).not.toMatch(/Brass|Nickel|Tungsten|badge|form/i);

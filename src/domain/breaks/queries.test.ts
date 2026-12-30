@@ -76,6 +76,21 @@ describe("listHostBreaks", () => {
   });
 });
 
+describe("listHostBreaks carries the host's kit on every row (Enamel §5.4: the crest on /host, with no extra query)", () => {
+  it("gives the picked kit on each row, the default with no kit row, and no row at all for a host with no break", async () => {
+    await withTx(async (tx) => {
+      const picked = await makeUser(tx, { role: "host", kit: PLUM_LIME }); const plain = await makeUser(tx, { role: "host" }); const none = await makeUser(tx, { role: "host", kit: PLUM_LIME });
+      await makeBreak(tx, { hostId: picked.id }); await openBreakWithLines(tx, { hostId: picked.id, lineCount: 4 });
+      await makeBreak(tx, { hostId: plain.id });
+      const rows = await listHostBreaks(tx, picked.id);
+      expect(rows).toHaveLength(2);
+      expect(rows.map((r) => r.kit)).toEqual([{ dark: "plum", light: "lime" }, { dark: "plum", light: "lime" }]);
+      expect((await listHostBreaks(tx, plain.id)).map((r) => r.kit)).toEqual([DEFAULT_KIT]);
+      expect(await listHostBreaks(tx, none.id)).toEqual([]);
+    });
+  });
+});
+
 describe("listHostBreaks scope", () => {
   it("lists only this host's main breaks and counts numbered lines only", async () => {
     await withTx(async (tx) => {

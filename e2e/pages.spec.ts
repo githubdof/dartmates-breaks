@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { composeBreak, gotoReady, loginAs } from "./helpers";
-import { setFlight } from "./db";
+import { axeViolations, composeBreak, gotoReady, loginAs } from "./helpers";
+import { seedOpenBreaks, setFlight } from "./db";
 
 // One test per page Plan B adds. Each test makes its own users and breaks; `run` keeps them unique per run.
 const run = Date.now();
@@ -23,6 +23,16 @@ test("a member edits their display name and payment name in /account", async ({ 
   await page.reload();
   await expect(page.getByLabel("Display name")).toHaveValue("Acct Person");
   await expect(page.getByLabel("Name on your payments")).toHaveValue("Jon Payer");
+  // The avatar, and Sound and vibration reached from the account page itself (Enamel §5.4, §7).
+  await expect(page.locator("main").getByTestId("avatar")).toBeVisible();
+  const entry = page.getByTestId("account-feel");
+  await expect(entry.getByRole("heading", { level: 2 })).toHaveText("Sound and vibration");
+  await entry.getByTestId("feel-link").click();
+  await expect(page.getByTestId("feel-sheet")).toBeVisible();
+  await page.getByTestId("feel-sound").click();
+  await page.getByTestId("feel-sheet").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("sound-toggle")).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("breaks.feel")!).sound)).toBe(true);
 });
 
 test("a host saves a draft and edits it; nobody else can see either page", async ({ browser }) => {
@@ -250,6 +260,13 @@ test("My lines shows what a buyer holds, reopens the pay block, and gives lines 
   const mine = card.getByRole("list", { name: "Your lines" }).locator("[data-flight]");
   await expect(mine).toHaveCount(2);
   expect(await mine.evaluateAll((els) => els.map((e) => e.getAttribute("data-flight")))).toEqual(["yellow-kite", "yellow-kite"]);
+  // On the wall (Enamel §5.6): a strip of the host's felt (the default kit: blue), the viewer's dart and handle at the
+  // head, and the viewer's own initials on their own cells.
+  await expect(card).toHaveAttribute("data-strip", "blue");
+  await expect(buyer.getByTestId("me-head").getByTestId("avatar")).toBeVisible();
+  await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(`@mb${run}`);
+  expect(await mine.first().locator('[data-mark="tag"]').evaluate((el) => getComputedStyle(el, "::before").content)).toBe(`"${`MB${run}`.slice(0, 2)}"`);
+  expect(await buyer.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(23, 22, 26)");
   expect(await card.innerHTML()).not.toContain("--kit-dark");
   await expect(card.getByTestId("lamp")).toHaveCount(0);
   await card.getByTestId("how-to-pay").click();
@@ -268,6 +285,31 @@ test("My lines shows what a buyer holds, reopens the pay block, and gives lines 
   await card.getByTestId("give-back-yes").click();
   await expect(card.getByTestId("my-note")).toHaveText("Gave back line 5.");
   await expect(card.getByTestId("my-owed")).toHaveCount(0);
+});
+
+test("My lines holds twenty strips of one host's felt at 360 wide, and an empty one shows the viewer's dart (Review Focus 3 and 5)", async ({ browser }) => {
+  await as(browser, `th${run}@e2e.test`, "host");
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const buyer = await ctx.newPage();
+  await loginAs(buyer, `tb${run}@e2e.test`);
+  const long = `Twenty ${run} ${"Target Phil Taylor Chronos 22g ".repeat(4)}`.slice(0, 120);
+  await seedOpenBreaks(`th${run}`, `tb${run}`, 20, `Twenty ${run}`, long);
+  await gotoReady(buyer, "/me");
+  const strips = buyer.getByTestId("my-break");
+  await expect(strips).toHaveCount(20);
+  expect(new Set(await strips.evaluateAll((els) => els.map((e) => e.getAttribute("data-strip"))))).toEqual(new Set(["blue"]));
+  expect(await buyer.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // The 120-character title clamps to two lines (20 px line height on the strip's 16 / 24 body: 48 px).
+  const first = strips.filter({ hasText: long.slice(0, 30) }).getByRole("link");
+  expect((await first.boundingBox())!.height).toBeLessThanOrEqual(48);
+  expect(await axeViolations(buyer, "/me")).toEqual([]);
+
+  const empty = await ctx.newPage();
+  await loginAs(empty, `te${run}@e2e.test`);
+  await gotoReady(empty, "/me");
+  await expect(empty.getByTestId("me-empty")).toContainText("No lines yet.");
+  expect((await empty.locator("main").getByTestId("avatar").last().boundingBox())!.width).toBe(72);
+  expect(await axeViolations(empty, "/me empty")).toEqual([]);
 });
 
 test("/host groups breaks by state; the waiting strip marks sent lines paid in place, with Undo, without moving rows", async ({ browser }) => {

@@ -83,7 +83,7 @@ export default async function HostProfilePage({ params }: Props) {
       <section aria-labelledby="open-breaks" className="space-y-3">
         <h2 id="open-breaks" className="text-headline font-semibold">Open breaks</h2>
         {open.length > 0 ? (
-          <ul className="space-y-3">{open.map((b) => <BreakCard key={b.id} b={b} cells={thumbs.get(b.id) ?? []} photo={srcs.get(b.id) ?? null} />)}</ul>
+          <ul className="space-y-3">{open.map((b) => <BreakCard key={b.id} b={b} cells={thumbs.get(b.id) ?? []} photo={srcs.get(b.id) ?? null} hostLine={false} />)}</ul>
         ) : (
           // Never a sentence alone on the wall (Enamel §5.6).
           <div className="flex items-center gap-4">

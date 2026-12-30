@@ -1,8 +1,18 @@
 import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FLIGHT_COLOURS } from "@/domain/flights";
 import { DartAvatar } from "./dart-avatar";
+
+/** Every file under `dir` (the walker of src/lib/feel-rules.test.ts). */
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? files(p) : [p];
+  });
+}
 
 describe("DartAvatar (Enamel §5.4, §4a: your avatar is the drawn dart in your colour)", () => {
   it("draws the dart in the member's colour on a ring disc, hidden from assistive tech, at the three sizes", () => {
@@ -17,9 +27,8 @@ describe("DartAvatar (Enamel §5.4, §4a: your avatar is the drawn dart in your 
       expect(h).not.toMatch(/aria-label|<title|plum/i);
     }
   });
-  // Switched on in Task 12 of Plan G, when the last importer (src/app/account/page.tsx) exists. `files` is the walker
-  // at the top of src/lib/feel-rules.test.ts.
-  //   const users = files("src").filter((p) => /dart-avatar"/.test(readFileSync(p, "utf8")) && !p.endsWith(".test.ts"));
-  //   expect(users.sort()).toEqual(["src/app/account/page.tsx", "src/app/dev/components/page.tsx", "src/app/me/page.tsx", "src/components/shell/app-header.tsx"]);
-  it.todo("is imported only where its owner is the viewer (§5.4: shown only to you)");
+  it("is imported only where its owner is the viewer (§5.4: shown only to you)", () => {
+    const users = files("src").filter((p) => /dart-avatar"/.test(readFileSync(p, "utf8")) && !p.endsWith(".test.ts"));
+    expect(users.sort()).toEqual(["src/app/account/page.tsx", "src/app/dev/components/page.tsx", "src/app/me/page.tsx", "src/components/shell/app-header.tsx"]);
+  });
 });

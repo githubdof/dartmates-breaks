@@ -160,6 +160,21 @@ describe("myLines", () => {
     });
   });
 
+  it("carries each host's kit for the strip, and the default for a host with no kit row (Review Focus 2)", async () => {
+    await withTx(async (tx) => {
+      const picked = await makeUser(tx, { role: "host", kit: { dark: "petrol", light: "sky" } });
+      const plain = await makeUser(tx, { role: "host" });
+      const buyer = await makeUser(tx);
+      const a = await openBreakWithLines(tx, { hostId: picked.id, lineCount: 4 });
+      const b = await openBreakWithLines(tx, { hostId: plain.id, lineCount: 4 });
+      await claim(tx, buyer, a.id, [1]);
+      await claim(tx, buyer, b.id, [1]);
+      const groups = await myLines(tx, buyer.id, new Date());
+      expect(groups.find((g) => g.breakId === a.id)!.host.kit).toEqual({ dark: "petrol", light: "sky" });
+      expect(groups.find((g) => g.breakId === b.id)!.host.kit).toEqual({ dark: "blue", light: "yellow" });
+    });
+  });
+
   it("is empty for someone who holds no line", async () => {
     await withTx(async (tx) => {
       const u = await makeUser(tx);

@@ -83,13 +83,13 @@ export function LedgerRow(p: Props) {
           <div className="sm:justify-self-end">
             {p.recentlyPaid && p.actionable ? (
               <span className="flex items-center gap-1">
-                <span className="text-small font-semibold text-green">Paid</span>
+                <span className="paid-mark text-small font-semibold text-green">Paid</span>
                 <Button variant="text" onClick={p.onUndo} disabled={p.pending} data-testid="ledger-undo">Undo</Button>
               </span>
             ) : r.unpaid.length > 0 ? (p.actionable &&
               <Button onClick={(e) => { feel("tick", e); p.onPaid(); }} disabled={p.pending} aria-label={markPaidLabel(r)} data-testid="ledger-paid">Paid</Button>
             ) : (
-              <span className="inline-flex min-h-11 items-center text-small font-semibold text-green">Paid</span>
+              <span className="paid-mark inline-flex min-h-11 items-center text-small font-semibold text-green">Paid</span>
             )}
           </div>
         </div>

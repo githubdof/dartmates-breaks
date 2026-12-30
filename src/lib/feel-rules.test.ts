@@ -77,6 +77,13 @@ describe("the rules that fence feel() (Enamel §9)", () => {
       expect(s).toMatch(/run\(\(\) => paidForBuyer\(/); // the shipped transition, as shipped
     }
   });
+  it("adds nothing but a class name to the ledger row in phase 3: one feel call, no icon, no avatar, no strip (K8, §11)", () => {
+    const src = readFileSync("src/components/ledger/ledger-row.tsx", "utf8");
+    expect(src.match(/\bfeel\(/g)).toHaveLength(1);
+    expect(src.match(/paid-mark/g)).toHaveLength(2);
+    expect(src.match(/^import /gm)).toHaveLength(7);
+    for (const f of ["src/app/host/page.tsx", "src/components/ledger/ledger-sheet.tsx", "src/components/ledger/waiting-strip.tsx"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/\bfeel\(|use-fx|confetti|DartAvatar/);
+  });
   it("nothing on a host surface loads the fx layer or the confetti (§6.3, §11)", () => {
     const host = sources.filter((s) => /^src\/(components\/(ledger|host)\/|app\/host\/)/.test(s.path));
     expect(host.length).toBeGreaterThan(3);

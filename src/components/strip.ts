@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Kit } from "@/domain/flights";
-import { feltOf, type Felt } from "@/app/wall";
+import { feltOf, type Felt } from "@/domain/felt";
 import { kitVars } from "@/components/grid/grid";
 
 /**
