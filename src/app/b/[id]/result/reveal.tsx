@@ -39,6 +39,8 @@ type Props = {
   after: ReactNode;
   /** The page's Share button: it sits in Replay's row, after the sound plate (Enamel §5.6). */
   share?: ReactNode;
+  /** A static line under the caller's banner ("Ran … after the board closed."): a slot, not a step of the plan. */
+  note?: ReactNode;
 };
 
 /** The reveal's dart, as shipped. The same drawing is the two ghosts that trail it. */
@@ -278,6 +280,7 @@ export function Reveal(p: Props) {
       <div className="mt-4 min-h-10">
         {text && <CallerBanner key={text} text={text} kit={p.kit} rule={rule} flight={flight} play={playing} />}
       </div>
+      <div data-reveal-text>{p.note}</div>
       {(playing || played) && (
         <ol aria-hidden data-testid="deal" className="mt-3 flex min-h-7 flex-wrap gap-1">
           {p.order.slice(0, s.chips).map((n) => (

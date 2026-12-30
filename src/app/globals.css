@@ -127,8 +127,10 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
      Sentence case for one letter, in CSS so the words have one source (topSpotText). */
   .poster-line::first-letter { text-transform: uppercase; }
   /* The ledger's Paid word (Enamel §5.6): a 16 px raised mini cell before it, so the state never reads as the black Paid
-     action. The ink plate's edges; it arrives with the word and never moves (K8). */
-  .paid-mark::before { content: ""; flex: none; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); }
+     action. The ink plate's edges; it arrives with the word and never moves (K8). It carries a check in --board-cream
+     (the hex, as a data URI cannot read a variable), so it reads as a mark and not as a block. Decorative: generated
+     content with no text, so the row's accessible name is still the word. */
+  .paid-mark::before { content: ""; flex: none; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: var(--ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 2px 0 var(--pewter); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.8 2.8L12 5.2' fill='none' stroke='%23FBF7EE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* Your avatar (Enamel §5.4): the dart on a --board-ring disc with a 1.5 px steel rim (DartAvatar sets the size). */
   .avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: var(--board-ring); box-shadow: 0 0 0 1.5px var(--steel-hi); }
 
@@ -278,8 +280,11 @@ html:has([data-felt="plum"]) { --felt: var(--felt-plum); }
     box-shadow: 0 0 0 1px var(--board-steel), 0 0 0 7px var(--board-ring), 0 0 0 11px var(--kit-dark), 0 0 0 12px var(--kit-light);
   }
   /* A small board (4 or 12 lines is 256 px wide) sits in the middle of its column on felt routes, and the legend under
-     it follows. The group only moves: its width, and so the cells and the columns, are unchanged. */
-  main[data-felt] :has(> .board-frame) { margin-inline: auto; }
+     it follows. The group only moves: its width, and so the cells and the columns, are unchanged. On the result the
+     board sits in the reveal's stage, which has the board's own max width: the stage is what moves there, and the
+     caller's banner under it takes its text's width and the same middle (a long call still fills the column). */
+  main[data-felt] :is([data-stage], :has(> .board-frame)) { margin-inline: auto; }
+  [data-reveal-final] .caller-banner { width: fit-content; margin-inline: auto; }
   main[data-felt] [data-testid="legend"] { justify-content: center; }
   /* Enamel §5.5: a closed board is glazed. One static band; no cell changes. The pass that lays it is phase 2. */
   .board-glaze { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }

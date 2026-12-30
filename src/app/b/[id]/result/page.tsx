@@ -17,6 +17,8 @@ import { withPlaces } from "./board-cells";
 import { placeLabel } from "./reveal-plan";
 import { posterParts } from "./poster";
 import { ShareButton } from "./share-button";
+import { ranAfterText } from "./ran-copy";
+import { Icon } from "@/components/icon";
 import { Reveal } from "./reveal";
 import { Verify } from "./verify";
 import { feltOf, feltViewport, wallViewport } from "@/app/wall";
@@ -57,7 +59,7 @@ export default async function ResultPage({ params }: Props) {
   if (!isUuid(id)) notFound();
   const { caller, now, data } = await loadResult(id);
   if (!data) notFound();
-  const { res, page, viewer, photos } = data;
+  const { res, page, viewer, photos, closedAt } = data;
   const handleOf: Record<number, string> = Object.fromEntries(res.entries.map((e) => [e.number, e.handleAtDraw]));
   // The viewer's view (§6): holders see flights, everyone else the host's kit. Won places are public here.
   const grid = shapeGrid(page, caller ? { id: caller.id, role: caller.role, globalUnpaid: 0 } : null, now);
@@ -81,6 +83,8 @@ export default async function ResultPage({ params }: Props) {
   };
   const top = res.ranking[0];
   const poster = posterParts(top);
+  // Static, the same for every viewer, and no step of the reveal: it waits with the rest of the result's text.
+  const ranAfter = ranAfterText(closedAt, res.draw.createdAt);
   const share = shareText({ state: "ran", topLine: top, topHandle: handleOf[top] || null, url: `${env().APP_URL}/b/${id}/result` });
   const relayUrl = `${QUICKNET.relays[0]}/${QUICKNET.chainHash}/public/${res.draw.beaconRound}`;
   const zone = await viewerZone();
@@ -109,7 +113,8 @@ export default async function ResultPage({ params }: Props) {
         handleOf={handleOf}
         hostName={hostLabel(page.host)}
         view={grid.showHolders ? "member" : "kit"}
-        share={<ShareButton value={share} />}
+        share={<ShareButton value={share} icon={<Icon name="share" />} />}
+        note={ranAfter && <p data-testid="ran-after" className={`mt-2 text-center text-small ${CAPTION}`}>{ranAfter}</p>}
         headline={
           <div className="text-center">
             {/* Two lines, one sentence: the h1's text is still "Top spot: line N" (.poster-line capitalises the first letter in CSS). */}

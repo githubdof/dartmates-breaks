@@ -1,6 +1,6 @@
 import { formatMoney } from "@/lib/money";
 import { DEFAULT_TZ } from "@/lib/time";
-import type { HeatStep, Kit } from "@/domain/flights";
+import type { CrestCut, HeatStep, Kit } from "@/domain/flights";
 import type { PhotoView } from "@/domain/photos/queries";
 import { canViewBreak, shapeGrid } from "./grid";
 import type { BreakPage } from "./queries";
@@ -14,8 +14,9 @@ export type OgPhoto = { id: string; prefix: string };
 /**
  * Everything the image draws. No holder, no buyer's handle, no flight (pinned by og.test.ts); the host's name is public.
  * `photo` is the lead photo of the public `photos` bucket as its id and prefix only, or null (no lead, or not published).
+ * `kit.cut` is the cut of the host's crest beside their name (Enamel §5.6): halves for everyone until phase 4.
  */
-export type OgModel = { title: string; caption: string; hostedBy: string; kit: Kit; heat: HeatStep; cells: OgCell[]; columns: number; photo: OgPhoto | null };
+export type OgModel = { title: string; caption: string; hostedBy: string; kit: Kit & { cut: CrestCut }; heat: HeatStep; cells: OgCell[]; columns: number; photo: OgPhoto | null };
 
 /** A line as the preview may read it: state only. No handle or flight field exists, so none can be passed in. */
 export type OgLine = Omit<BreakPage["lines"][number], "ownerHandle" | "ownerFlightColour" | "ownerFlightShape">;
@@ -83,7 +84,7 @@ export function ogModel(page: OgPage, now: Date, draw: OgDraw | null = null): Og
     title,
     caption: ogCaption(b.status, grid.counts.open, b.linePriceCents, draw?.ranAt ?? null),
     hostedBy: ogHostedBy(page.host),
-    kit: grid.kit,
+    kit: { ...grid.kit, cut: "halves" },
     heat: grid.heat,
     cells,
     columns: Math.min(10, Math.max(4, Math.ceil(Math.sqrt(cells.length)))),

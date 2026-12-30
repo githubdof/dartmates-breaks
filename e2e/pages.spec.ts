@@ -219,6 +219,19 @@ test("the landing page leads with the newest ran break and links to the feed", a
   const disc = await hero.locator('[data-place="1"] > span').evaluate((e) => e.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(e).borderTopWidth));
   expect(disc).toBeGreaterThanOrEqual(1);
   expect(await visitor.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // The result (Enamel §5.6): how long after closing it ran, and the share and shield icons beside their words.
+  await visitor.emulateMedia({ reducedMotion: "reduce" });
+  await visitor.goto(`${new URL(url).pathname}/result`);
+  await expect(visitor.getByTestId("ran-after")).toHaveText(/^Ran (less than a minute|\d+ minutes?) after the board closed\.$/);
+  await expect(visitor.getByTestId("share")).toHaveText("Share");
+  await expect(visitor.getByTestId("share").locator('use[href="#icon-share"]')).toHaveCount(1);
+  await expect(visitor.getByTestId("verify-fold").locator('use[href="#icon-shield"]')).toHaveCount(1);
+  // A 2-line board is narrower than its column: it sits in the middle of it, and the caller's banner under it follows.
+  const mid = async (id: string) => { const b = (await visitor.getByTestId(id).boundingBox())!; return b.x + b.width / 2; };
+  const column = (await visitor.locator("main").boundingBox())!;
+  expect(Math.abs((await mid("board-frame")) - (column.x + column.width / 2))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await mid("caller")) - (column.x + column.width / 2))).toBeLessThanOrEqual(1);
+  await visitor.goto("/");
   await visitor.getByTestId("browse-breaks").click();
   await expect(visitor).toHaveURL(/\/breaks$/);
   // The host record counts the run and its verified draw.

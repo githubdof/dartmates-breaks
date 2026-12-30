@@ -1,6 +1,6 @@
 import { sql, eq, asc, desc } from "drizzle-orm";
 import type { Tx } from "@/db/client";
-import { draws, drawRequests, awards, users, breakItems, breaks } from "@/db/schema";
+import { draws, drawRequests, awards, users, breakItems, breaks, events } from "@/db/schema";
 
 export type DrawResult = {
   draw: typeof draws.$inferSelect;
@@ -37,6 +37,17 @@ export async function drawPlacesForPreview(tx: Tx, breakId: string): Promise<{ r
   if (!d) return null;
   const aw = await tx.select({ rank: awards.rank }).from(awards).where(eq(awards.drawId, d.id)).orderBy(asc(awards.rank));
   return { ranking: d.ranking, ranks: aw.map((a) => a.rank), ranAt: d.createdAt };
+}
+
+/**
+ * When the board last closed before a draw (Enamel §5.6): the latest `break.filled` event at or before `at`. A board that
+ * filled, reopened and filled again counts from its last fill (`breaks.filled_at` keeps the first); a fill recorded after
+ * the draw is not read. Null when the break has no such event (one filled before events were kept). One statement.
+ */
+export async function lastFilledBefore(tx: Tx, breakId: string, at: Date): Promise<Date | null> {
+  const [row] = await tx.select({ at: sql<Date | null>`max(${events.createdAt})`.mapWith(events.createdAt) }).from(events)
+    .where(sql`${events.breakId} = ${breakId} and ${events.type} = 'break.filled' and ${events.createdAt} <= ${at.toISOString()}::timestamptz`);
+  return row?.at ?? null;
 }
 
 export async function pendingRequestsReady(tx: Tx, currentRound: number) {

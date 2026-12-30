@@ -84,6 +84,12 @@ describe("the rules that fence feel() (Enamel §9)", () => {
     expect(src.match(/^import /gm)).toHaveLength(7);
     for (const f of ["src/app/host/page.tsx", "src/components/ledger/ledger-sheet.tsx", "src/components/ledger/waiting-strip.tsx"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/\bfeel\(|use-fx|confetti|DartAvatar/);
   });
+  it("keeps the reveal a function of its plan: the ran-after line is a slot, and no cue, step or viewer input was added (K2, K3)", () => {
+    const src = readFileSync("src/app/b/[id]/result/reveal.tsx", "utf8");
+    expect(src).toMatch(/<div data-reveal-text>\{p\.note\}<\/div>/);
+    expect(readFileSync("src/app/b/[id]/result/ran-copy.ts", "utf8")).not.toMatch(/feel|viewer|caller|holder|handle|place/i);
+    expect(readFileSync("src/components/copy-button.tsx", "utf8")).not.toMatch(/from "@\/components\/icon"|from "\.\/icon"/);
+  });
   it("nothing on a host surface loads the fx layer or the confetti (§6.3, §11)", () => {
     const host = sources.filter((s) => /^src\/(components\/(ledger|host)\/|app\/host\/)/.test(s.path));
     expect(host.length).toBeGreaterThan(3);

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import type { OgCell, OgModel } from "@/domain/breaks/og";
-import { DEFAULT_KIT, LAMP, type Kit } from "@/domain/flights";
+import { DEFAULT_KIT, FLIGHT_COLOURS, LAMP, TOKENS, type Kit } from "@/domain/flights";
 import { ogFonts } from "./fonts";
 import { fillerCount, GRID_PX, OG_PLATE_PX, OG_PLATE_RAN_PX, OG_SIZE, ogImage } from "./image";
 import { OG_PHOTO_FORMAT } from "./photo";
@@ -16,7 +16,7 @@ const KITS: [string, Kit][] = [["default", DEFAULT_KIT], ["plum-lime", { dark: "
 const fifty = (f: (n: number) => Omit<OgCell, "number">): OgCell[] => Array.from({ length: 50 }, (_, i) => ({ number: i + 1, ...f(i + 1) }));
 const model = (o: Partial<OgModel>): OgModel => ({
   title: "Target Nexus 90% 22g, full set", caption: "50 to go, $5 a line", hostedBy: "Hosted by @jim",
-  kit: DEFAULT_KIT, heat: 0, columns: 8, cells: fifty(() => ({ tone: "open" })), photo: null, ...o,
+  kit: { ...DEFAULT_KIT, cut: "halves" }, heat: 0, columns: 8, cells: fifty(() => ({ tone: "open" })), photo: null, ...o,
 });
 const PLACES: Record<number, 1 | 2 | 3> = { 23: 1, 14: 2, 9: 3 };
 const STATUSES: Record<string, Partial<OgModel>> = {
@@ -85,6 +85,25 @@ describe("the preview's bull and lamp (review fix round 1)", () => {
   });
 });
 
+describe("the preview's felt and crest (Enamel §5.6, phase 3)", () => {
+  it("paints the host's felt behind the lamp and draws the halves crest beside the host, with no gloss and no 900 weight", () => {
+    for (const [dark, felt] of [["petrol", TOKENS.feltPetrol], ["blue", TOKENS.feltBlue], ["plum", TOKENS.feltPlum]] as const) {
+      const root = expand(ogImage(model({ kit: { dark, light: "lime", cut: "halves" }, heat: 2 }))) as El;
+      expect(root.props.style?.background).toBe(felt);
+      expect(root.props.style?.backgroundImage).toBe(`radial-gradient(ellipse at 26% 50%, ${LAMP[2]}, transparent 70%)`);
+      const crest = find(root, (e) => e.props.style?.borderRadius === "50%" && e.props.style?.width === 40)[0];
+      expect(crest.props.style).toMatchObject({ height: 40, overflow: "hidden", border: `3px solid ${TOKENS.boardSteel}` });
+      expect((crest.props.children as El[]).map((c) => c.props.style?.background)).toEqual([FLIGHT_COLOURS[dark].face, FLIGHT_COLOURS.lime.face]);
+    }
+    const text = JSON.stringify(expand(ogImage(model({}))));
+    expect(text).not.toMatch(/"fontWeight":900|gloss|rgb\(255 255 255/);
+  });
+  it("falls back to the blue felt for a kit the palette does not know (Review Focus 2)", () => {
+    const root = expand(ogImage(model({ kit: { dark: "yellow", light: "blue", cut: "halves" } as never }))) as El;
+    expect(root.props.style?.background).toBe(TOKENS.feltBlue);
+  });
+});
+
 describe("the link-preview image (Mosaic §6)", () => {
   it("fills the last row's empty slots, and short boards, with wall-2 slots", () => {
     expect(fillerCount(50, 8)).toBe(6);
@@ -94,7 +113,7 @@ describe("the link-preview image (Mosaic §6)", () => {
   for (const [status, o] of Object.entries(STATUSES)) {
     for (const [kitName, kit] of KITS) {
       it(`${status} in the ${kitName} kit renders a 1200 × 630 PNG`, async () => {
-        const png = Buffer.from(await new ImageResponse(ogImage(model({ ...o, kit })), { ...OG_SIZE, fonts: ogFonts() }).arrayBuffer());
+        const png = Buffer.from(await new ImageResponse(ogImage(model({ ...o, kit: { ...kit, cut: "halves" } })), { ...OG_SIZE, fonts: ogFonts() }).arrayBuffer());
         expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
         // The IHDR chunk: width, then height, as big-endian 32-bit integers at bytes 16 and 20.
         expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
@@ -104,7 +123,7 @@ describe("the link-preview image (Mosaic §6)", () => {
         }
       }, 30_000);
       it(`${status} in the ${kitName} kit with the lead photo renders a 1200 × 630 PNG`, async () => {
-        const png = Buffer.from(await new ImageResponse(ogImage(model({ ...o, kit, photo: PHOTO }), PLATE), { ...OG_SIZE, fonts: ogFonts() }).arrayBuffer());
+        const png = Buffer.from(await new ImageResponse(ogImage(model({ ...o, kit: { ...kit, cut: "halves" }, photo: PHOTO }), PLATE), { ...OG_SIZE, fonts: ogFonts() }).arrayBuffer());
         expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
         if (process.env.OG_PREVIEW === "1") {
           mkdirSync(PREVIEW_DIR, { recursive: true });

@@ -37,6 +37,7 @@ import { ViewerButton, ViewerRoot } from "@/components/photos/viewer-root";
 import { pagePhotos } from "@/photos/page-photos";
 import { holderSet, photoAudience, photoViewer } from "@/photos/viewer";
 import { loadBreak } from "./load";
+import { Icon } from "@/components/icon";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ pick?: string | string[] }> };
 
@@ -179,7 +180,7 @@ export default async function BreakPage({ params, searchParams }: Props) {
         payWithin={status === "open" ? payWithinText(b.paymentWindowHours) : null}
         legendFlight={legendFlight}
         lead={pp?.lead ?? null}
-        share={share && <CopyButton value={share} label="Share" copiedLabel="Copied" testId="share" cue="tick" />}
+        share={share && <CopyButton value={share} label="Share" copiedLabel="Copied" testId="share" cue="tick" icon={<Icon name="share" />} />}
         underBoard={
           <>
             {/* Plain text in this plan; it becomes the Show mine toggle in the game-structure plan (recorded ruling 1). */}
